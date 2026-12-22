@@ -14,6 +14,22 @@ button{font-family:Georgia,'Times New Roman',serif;background:linear-gradient(16
 .num{background:#d4aa6cc9;color:#30190d;font-family:system-ui,sans-serif;font-weight:700}.point.dest{background:#f1d46b88;outline:3px solid #ffe78e}.point.sel{background:#ffe19c88}
 #helpPanel,#choose{background:#452312;border:2px solid #bd8747;color:#f6e1b5}.offbox{border:2px solid #c6954e;background:#4d2716;color:#f6dbab}.offbox.dest{background:#426039}.bottomrow{color:#f9e2ae}#status{color:#ffe4a7}
 @media(max-width:700px){.frame{border-width:5px}.p0,.p1{border-width:1px}}
+</style><style id="clarity-upgrade">
+/* High contrast game HUD: always-visible turn and dice */
+header{padding:3px 10px}header h1{font-size:17px}
+#game{max-width:1300px}
+.top{display:grid;grid-template-columns:minmax(150px,1fr) auto;gap:8px;align-items:stretch;margin:4px 0 7px}
+.turn{display:flex;align-items:center;justify-content:center;text-align:center;font-family:system-ui,sans-serif;font-size:clamp(15px,2.7vw,25px);font-weight:900;letter-spacing:.5px;text-transform:uppercase;border-radius:12px;border:3px solid #f6d797;box-shadow:0 0 0 2px #42210f,inset 0 0 12px #f3d78e}
+.turn.dark{background:#241713;color:#fff7eb;border-color:#f6d797;box-shadow:0 0 0 2px #42210f,inset 0 0 12px #000}
+.actions{display:flex;align-items:center;gap:7px}
+#diceview{display:flex;gap:6px;align-items:center;justify-content:center;min-width:132px;min-height:70px;padding:5px;background:#29170e;border:2px solid #c59652;border-radius:12px}
+.die{width:58px;height:58px;background:linear-gradient(145deg,#fffefa,#e3d7c3);border:2px solid #b7a48b;border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:8px;gap:3px;box-shadow:inset 0 1px 3px #fff,0 4px 5px #0007}
+.pip{width:100%;height:100%;background:#241c16;border-radius:50%;box-shadow:inset 1px 1px 2px #0008}
+.die.blank{opacity:.35}
+#roll{background:linear-gradient(#326d40,#16471f);color:#fff7d9;border:2px solid #d8ae59;min-height:54px;padding:9px 16px;font-family:system-ui,sans-serif;font-size:17px;text-shadow:0 1px #0d2813}
+#undo{min-height:43px}#status{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;min-height:24px}
+@media(max-width:700px){.top{grid-template-columns:1fr auto}.turn{font-size:14px;padding:5px}.die{width:40px;height:40px;padding:5px;border-radius:7px}.actions{gap:3px}#diceview{min-width:90px;min-height:48px;gap:3px;padding:3px}#roll{font-size:12px;min-height:40px;padding:5px 7px}#undo{min-height:36px;padding:5px} .actions button:last-child{padding:5px}}
+@media(orientation:portrait) and (max-width:700px){.top{grid-template-columns:1fr}.actions{justify-content:space-around}.turn{min-height:50px}.die{width:50px;height:50px}}
 </style></head><body><header><h1>🌴 ACEY DEUCEY 🎲</h1><small>HEIDGER GAMES · CLASSIC WOOD</small></header><section id="setup"><h2>Ready for a showdown?</h2><input id="a" value="Ben"><input id="b" value="Heidi"><p><button onclick="start()">Start Game</button></p></section><main id="game" class="hidden"><div class="top"><div id="turn" class="turn"></div><div class="actions"><span id="diceview">🎲</span><button id="roll" onclick="roll()">🎲 Roll</button><button id="undo" onclick="undo()">↶ Undo</button><button onclick="toggleHelp()">? Help</button></div></div><div id="status"></div><div id="choose" class="hidden">Acey Deucey! Choose doubles: <span id="buttons"></span></div><div id="helpPanel" class="hidden"><b>How to play</b><p>The turn banner identifies your checker color. Tap your checker, then a green destination.</p><p>Doubles give four moves. Rolling 1–2 lets you choose doubles and earn a bonus roll.</p><p>A hit sends an opposing checker to the center BAR. You must re-enter your bar checkers before making other moves.</p><p>Once all your checkers reach home, tap a checker and the highlighted BEAR OFF area.</p><button onclick="toggleHelp()">Close</button></div><div class="frame"><div id="board"></div></div><div class="bottomrow"><span id="bar"></span><span id="off" class="offbox"></span></div><div class="hint">Tap a checker, then its highlighted destination · Rotate phone for a larger board</div></main><script>
 let pts,bar,off,player=0,dice=[],used=[],selected=null,history=[],names=[],phase='roll',extra=false,ace=false,lastRoll=[];
 const el=x=>document.getElementById(x),opp=p=>1-p,dir=p=>p?-1:1;
@@ -26,10 +42,11 @@ function target(src,d){if(src==='bar'){if(!bar[player])return null;let to=player
 function moves(){let out=[];for(let j=0;j<dice.length;j++)if(!used[j])for(let src of bar[player]?['bar']:pts.map((q,i)=>q.p===player&&q.n?i:null).filter(i=>i!==null)){let to=target(src,dice[j]);if(to!==null)out.push({src,to,j})}return out}
 function toggleHelp(){el('helpPanel').classList.toggle('hidden')}
 function piece(p){let c=document.createElement('div');c.className='piece p'+p;return c}
+function renderDice(){const root=el('diceview');root.replaceChildren();const patterns={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};const vals=lastRoll.length?lastRoll:[0,0];for(const n of vals){const die=document.createElement('div');die.className='die'+(n?'':' blank');die.setAttribute('aria-label',n?'Die '+n:'Die not rolled');for(let i=0;i<9;i++){let slot=document.createElement('span');if((patterns[n]||[]).includes(i))slot.className='pip';die.append(slot)}root.append(die)}root.setAttribute('role','img');root.setAttribute('aria-label',lastRoll.length?'Rolled '+lastRoll.join(' and '):'Dice not rolled')}
 function draw(){
-el('turn').textContent=names[player]+"'S TURN · "+(player?'DARK':'WHITE');el('turn').className='turn'+(player?' dark':'');
+el('turn').textContent='● '+names[player]+"'S TURN — "+(player?'DARK WOOD':'IVORY')+' ●';el('turn').className='turn'+(player?' dark':'');
 el('roll').disabled=phase!=='roll';el('undo').disabled=!history.length;el('choose').classList.toggle('hidden',phase!=='choose');
-const glyph=['','⚀','⚁','⚂','⚃','⚄','⚅'];el('diceview').textContent=lastRoll.length?lastRoll.map(n=>glyph[n]).join(' '):'🎲';
+const glyph=['','⚀','⚁','⚂','⚃','⚄','⚅'];renderDice();
 const avail=phase==='move'?moves():[];
 el('bar').textContent='BAR · '+names[0]+': '+bar[0]+' white · '+names[1]+': '+bar[1]+' dark';
 el('off').textContent='BEAR OFF · '+names[0]+': '+off[0]+' · '+names[1]+': '+off[1];el('off').classList.toggle('dest',selected!==null&&avail.some(m=>m.src===selected&&m.to==='off'));el('off').onclick=()=>tap('off');
