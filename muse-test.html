@@ -1357,8 +1357,8 @@ var LINES = {
     "Doubles, darling. Try to keep up."
   ],
   heDoubles: [
-    "Doubles? The dice are flirting with you now. Four moves — no bonus roll, house rules.",
-    "Four moves. Don't waste them showing off. Actually — do.",
+    "Doubles? The dice are flirting with you now. Four moves — bonus roll, house rules.",
+    "Four moves and another roll. Don't waste them showing off. Actually — do.",
     "Lucky roll, Ben. I'm watching those hands."
   ],
   sheAcey: [
@@ -2080,18 +2080,18 @@ function checkWin(player){
   return true;
 }
 /* a human segment finished: acey picker, bonus roll, or pass the turn.
-   Ben's rules: doubles earn NO bonus roll; the acey-deucey bonus is
+   Ben's rules: doubles earn a bonus roll; the acey-deucey bonus is
    unconditional — blocked 1/2 numbers and partial named doubles still
    proceed to choose-doubles / bonus roll. */
 async function finishHumanSegment(){
   var gen = gameGen, player = turnPlayer;
   selected = null; dragSrc = null; hintMove = null; tapQueue = [];
   if (rollKind === "acey"){ openPicker(); return; }
-  if (rollKind === "named"){
+  if (rollKind === "named" || rollKind === "doubles"){
     phase = "awaitRoll"; bonusRoll = true; segmentFromBonus = true; aceyStage = 4;
     movesLeft = []; usedDice = [];
     setBanner(turnLabel(player) + " — BONUS ROLL", "acey");
-    setStatus("Four moves resolved — bonus roll for " + nameOf(player) + ". Tap to roll again.");
+    setStatus("Doubles resolved — bonus roll for " + nameOf(player) + ". Tap to roll again.");
     renderAll(); scheduleAutoRoll();
     return;
   }
@@ -2126,7 +2126,7 @@ async function rollHuman(){
       setStatus("<b>" + nameOf(player) + "</b> rolled " + dice[0] + " + " + dice[1] + " — no legal moves. Turn passes.");
       if (player === CREAM) heidiLine(LINES.heNoMove, true);
     } else if (rollKind === "doubles"){
-      setStatus("Doubles " + dice[0] + "s, but nothing can move — no bonus roll for doubles, turn passes.");
+      setStatus("Doubles " + dice[0] + "s, but nothing can move — bonus roll follows.");
     } else {
       setStatus("Acey-deucey, but neither the 1 nor the 2 can be played — the bonus still stands: choose doubles next.");
       heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
@@ -2323,7 +2323,7 @@ async function cpuPlayLoop(gen, info){
       await wait(1250);
       if (gen !== gameGen) return;
     } else if (rollKind === "doubles"){
-      setStatus(nameOf(BURG) + "'s doubles can't move — no bonus roll for doubles, turn passes.");
+      setStatus(nameOf(BURG) + "'s doubles can't move — bonus roll follows.");
       renderAll();
       await wait(1000);
       if (gen !== gameGen) return;
@@ -2340,7 +2340,7 @@ async function cpuPlayLoop(gen, info){
       await wait(1000);
       if (gen !== gameGen) return;
     }
-    /* segment finished: choose doubles, bonus roll, or pass (doubles pass) */
+    /* segment finished: choose doubles, bonus roll, or pass */
     if (rollKind === "acey"){
       if (usedDice.length < 2 && info.maxUsed > 0) heidiLine(LINES.sheForfeit, true);
       aceyStage = 2;
@@ -2361,8 +2361,8 @@ async function cpuPlayLoop(gen, info){
       if (gen !== gameGen) return;
       continue;
     }
-    if (rollKind === "named"){
-      if (usedDice.length < 4 && info.maxUsed > 0) heidiLine(LINES.sheNamedPartial, true);
+    if (rollKind === "named" || rollKind === "doubles"){
+      if (rollKind === "named" && usedDice.length < 4 && info.maxUsed > 0) heidiLine(LINES.sheNamedPartial, true);
       aceyStage = 4; segmentFromBonus = true;
       setBanner(turnLabel(BURG) + " — BONUS ROLL", "acey");
       setStatus("Four moves resolved — bonus roll for " + nameOf(BURG) + ".");
