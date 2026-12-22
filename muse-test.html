@@ -655,7 +655,7 @@
       </div>
 
       <div class="board-wrap turn-ben" id="boardWrap" role="application"
-           aria-label="Acey-deucey board. The board starts empty; reserve checkers enter first from the left tray, tap a glowing checker to move it, drag to choose a destination, tap the dice to swap their order.">
+           aria-label="Acey-deucey board. The board begins with all 30 checkers in classic starting positions, tap a glowing checker to move it, drag to choose a destination, tap the dice to swap their order.">
         <svg class="board-svg" id="boardSvg" viewBox="0 0 1420 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="light-pool"></div>
         <div class="layer" id="numLayer"></div>
@@ -686,7 +686,7 @@
       </div>
 
       <div class="status-row">
-        <div class="status-text" id="statusText">Empty board, 15 checkers in reserve each. Opening roll: one die each — higher takes the first full turn.</div>
+        <div class="status-text" id="statusText">Classic starting positions: all 30 checkers on the board. Opening roll: one die each — higher takes the first full turn.</div>
         <div class="rolled-text hidden" id="rolledText"></div>
         <div class="move-chips hidden" id="moveChips"><span class="lbl">Moves</span></div>
       </div>
@@ -761,9 +761,9 @@
     <h2>How to Play Acey-Deucey</h2>
     <p>Ben's house rules — the American / Navy variant. Same board as backgammon, wilder dice.</p>
     <ul class="rules-list">
-      <li><b>Empty start.</b> All 15 of your checkers begin in your <b>reserve</b> tray (left) — not on the board. Reserve is not the bar: the bar (centre) is only for checkers that have been hit.</li>
+      <li><b>Classic start.</b> All 30 checkers begin on the board in traditional backgammon positions. Reserve trays start empty; hit checkers go to the bar and must re-enter first.</li>
       <li><b>Opening.</b> Each player rolls one die. Higher plays first; ties re-roll. The winner then takes a normal fresh two-dice turn.</li>
-      <li><b>Reserve entry first.</b> While reserve checkers remain, your dice must be spent entering them before moving checkers already on the board. A die that <i>cannot</i> enter (its entry point is blocked) may move a board checker instead. A die of <i>n</i> enters on the opponent's <i>n</i>-point; entering on a blot hits it.</li>
+      <li><b>No reserve entry at the start.</b> The game begins with all checkers on the board. A checker hit during play must re-enter from the bar before other moves.</li>
       <li><b>Direction.</b> Ivory travels around the board one way, Burgundy the opposite — the arrows on the frame show each player's route home.</li>
       <li><b>Use your dice.</b> Both numbers must be played if a legal sequence allows; if only one can be played, it must be the higher. One checker may use both dice if the middle point is open. A point with 2+ opposing checkers is blocked; a single blot can be hit.</li>
       <li><b>Doubles.</b> Four moves of that number — and <b>no</b> bonus roll. The turn then passes.</li>
@@ -920,7 +920,11 @@ var CREAM = "cream", BURG = "burg";
    24→1, home 1–6 (idx 0–5), enters on burgundy's n-point (idx 24−n).
    Burgundy (Heidi) moves 1→24, home idx 18–23, enters at idx n−1. */
 function openingState(){
-  return { pts:new Array(24).fill(0), barC:0, barB:0, offC:0, offB:0, handC:15, handB:15 };
+  var pts = new Array(24).fill(0);
+  // Classic backgammon layout; cream moves toward index 0, burgundy toward 23.
+  [[23,2],[12,5],[7,3],[5,5]].forEach(function(x){ pts[x[0]] = x[1]; });
+  [[0,2],[11,5],[16,3],[18,5]].forEach(function(x){ pts[x[0]] = -x[1]; });
+  return { pts:pts, barC:0, barB:0, offC:0, offB:0, handC:0, handB:0 };
 }
 function cloneState(s){
   return { pts:s.pts.slice(), barC:s.barC, barB:s.barB, offC:s.offC, offB:s.offB, handC:s.handC, handB:s.handB };
@@ -1328,7 +1332,7 @@ var LINES = {
     "The opening is mine. Fresh dice, reserve first. Try not to look too impressed."
   ],
   openingBen: [
-    "Higher die is yours. Fresh roll, Ben — reserve checkers enter first.",
+    "Higher die is yours. Fresh roll, Ben — all checkers begin on the board.",
     "You take the opening. The board is yours — for now."
   ],
   openingTie: [
@@ -2013,7 +2017,7 @@ async function openingRoll(){
   var scoreLine = nameOf(CREAM) + " threw <b>" + creamDie + "</b>, " + nameOf(BURG) + " <b>" + burgDie + "</b>. ";
   if (isCpu(winner)){
     heidiLine(LINES.openingHeidi, true);
-    setStatus(scoreLine + nameOf(BURG) + " plays first with a fresh roll — reserve checkers enter first.");
+    setStatus(scoreLine + nameOf(BURG) + " plays first with a fresh roll — all checkers begin on the board.");
     renderAll();
     await wait(900);
     if (gen === gameGen) cpuTurn();
@@ -2021,7 +2025,7 @@ async function openingRoll(){
     phase = "awaitRoll";
     if (winner === CREAM && settings.mode === "cpu") heidiLine(LINES.openingBen, true);
     setBanner(turnLabel(winner) + " — TAP TO ROLL", bannerKind(winner));
-    setStatus(scoreLine + nameOf(winner) + " plays first: tap to roll two fresh dice. Reserve checkers enter before board moves.");
+    setStatus(scoreLine + nameOf(winner) + " plays first: tap to roll two fresh dice. All checkers start on the board.");
     renderAll();
     scheduleAutoRoll();
   }
@@ -2392,7 +2396,7 @@ function newGame(greetKind){
   $("pickerOverlay").classList.add("hidden");
   gamesPlayed++;
   setBanner("OPENING ROLL — TAP TO ROLL", "ben");
-  setStatus("Empty board, 15 in reserve each. Opening roll: one die each, higher takes the first full turn. " + matchLineText());
+  setStatus("Classic starting positions: all 30 checkers on the board. Opening roll: one die each, higher takes the first full turn. " + matchLineText());
   renderAll();
   if (greetKind && settings.mode === "cpu")
     heidiLine(greetKind === "rematch" ? LINES.rematch : LINES.greet, true);
