@@ -30,7 +30,7 @@ header{padding:3px 10px}header h1{font-size:17px}
 #undo{min-height:43px}#status{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;min-height:24px}
 @media(max-width:700px){.top{grid-template-columns:1fr auto}.turn{font-size:14px;padding:5px}.die{width:40px;height:40px;padding:5px;border-radius:7px}.actions{gap:3px}#diceview{min-width:90px;min-height:48px;gap:3px;padding:3px}#roll{font-size:12px;min-height:40px;padding:5px 7px}#undo{min-height:36px;padding:5px} .actions button:last-child{padding:5px}}
 @media(orientation:portrait) and (max-width:700px){.top{grid-template-columns:1fr}.actions{justify-content:space-around}.turn{min-height:50px}.die{width:50px;height:50px}}
-</style></head><body><header><h1>🌴 ACEY DEUCEY 🎲</h1><small>HEIDGER GAMES · CLASSIC WOOD</small></header><section id="setup"><h2>Ready for a showdown?</h2><input id="a" value="Ben"><input id="b" value="Heidi"><p><button onclick="start()">Start Game</button></p></section><main id="game" class="hidden"><div class="top"><div id="turn" class="turn"></div><div class="actions"><span id="diceview">🎲</span><button id="roll" onclick="roll()">🎲 Roll</button><button id="undo" onclick="undo()">↶ Undo</button><button onclick="toggleHelp()">? Help</button></div></div><div id="status"></div><div id="choose" class="hidden">Acey Deucey! Choose doubles: <span id="buttons"></span></div><div id="helpPanel" class="hidden"><b>How to play</b><p>The turn banner identifies your checker color. Tap your checker, then a green destination.</p><p>Doubles give four moves. Rolling 1–2 lets you choose doubles and earn a bonus roll.</p><p>A hit sends an opposing checker to the center BAR. You must re-enter your bar checkers before making other moves.</p><p>Once all your checkers reach home, tap a checker and the highlighted BEAR OFF area.</p><button onclick="toggleHelp()">Close</button></div><div class="frame"><div id="board"></div></div><div class="bottomrow"><span id="bar"></span><span id="off" class="offbox"></span></div><div class="hint">Tap a checker, then its highlighted destination · Rotate phone for a larger board</div></main><script>
+</style><style id="dice-visibility-fix">#diceview{display:flex;align-items:center;gap:8px;min-width:190px;min-height:94px;background:#27140b;border:3px solid #e2b86d;padding:5px 9px;border-radius:12px;flex-wrap:nowrap}.dice-svg{display:block;width:72px;height:72px;flex-shrink:0;filter:drop-shadow(0 3px 3px #0008)}.dice-numbers{font:900 14px system-ui,sans-serif;color:#fff3cb;min-width:65px;text-align:center;letter-spacing:.5px}@media(max-width:700px){#diceview{min-width:125px;min-height:58px;gap:3px;padding:3px 4px}.dice-svg{width:42px;height:42px}.dice-numbers{font-size:10px;min-width:40px}}@media(orientation:portrait) and (max-width:700px){.dice-svg{width:56px;height:56px}#diceview{min-height:66px}}</style></head><body><header><h1>🌴 ACEY DEUCEY 🎲</h1><small>HEIDGER GAMES · CLASSIC WOOD</small></header><section id="setup"><h2>Ready for a showdown?</h2><input id="a" value="Ben"><input id="b" value="Heidi"><p><button onclick="start()">Start Game</button></p></section><main id="game" class="hidden"><div class="top"><div id="turn" class="turn"></div><div class="actions"><span id="diceview">🎲</span><button id="roll" onclick="roll()">🎲 Roll</button><button id="undo" onclick="undo()">↶ Undo</button><button onclick="toggleHelp()">? Help</button></div></div><div id="status"></div><div id="choose" class="hidden">Acey Deucey! Choose doubles: <span id="buttons"></span></div><div id="helpPanel" class="hidden"><b>How to play</b><p>The turn banner identifies your checker color. Tap your checker, then a green destination.</p><p>Doubles give four moves. Rolling 1–2 lets you choose doubles and earn a bonus roll.</p><p>A hit sends an opposing checker to the center BAR. You must re-enter your bar checkers before making other moves.</p><p>Once all your checkers reach home, tap a checker and the highlighted BEAR OFF area.</p><button onclick="toggleHelp()">Close</button></div><div class="frame"><div id="board"></div></div><div class="bottomrow"><span id="bar"></span><span id="off" class="offbox"></span></div><div class="hint">Tap a checker, then its highlighted destination · Rotate phone for a larger board</div></main><script>
 let pts,bar,off,player=0,dice=[],used=[],selected=null,history=[],names=[],phase='roll',extra=false,ace=false,lastRoll=[];
 const el=x=>document.getElementById(x),opp=p=>1-p,dir=p=>p?-1:1;
 function start(){names=[el('a').value||'Player 1',el('b').value||'Player 2'];el('setup').classList.add('hidden');el('game').classList.remove('hidden');reset()}
@@ -42,7 +42,27 @@ function target(src,d){if(src==='bar'){if(!bar[player])return null;let to=player
 function moves(){let out=[];for(let j=0;j<dice.length;j++)if(!used[j])for(let src of bar[player]?['bar']:pts.map((q,i)=>q.p===player&&q.n?i:null).filter(i=>i!==null)){let to=target(src,dice[j]);if(to!==null)out.push({src,to,j})}return out}
 function toggleHelp(){el('helpPanel').classList.toggle('hidden')}
 function piece(p){let c=document.createElement('div');c.className='piece p'+p;return c}
-function renderDice(){const root=el('diceview');root.replaceChildren();const patterns={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};const vals=lastRoll.length?lastRoll:[0,0];for(const n of vals){const die=document.createElement('div');die.className='die'+(n?'':' blank');die.setAttribute('aria-label',n?'Die '+n:'Die not rolled');for(let i=0;i<9;i++){let slot=document.createElement('span');if((patterns[n]||[]).includes(i))slot.className='pip';die.append(slot)}root.append(die)}root.setAttribute('role','img');root.setAttribute('aria-label',lastRoll.length?'Rolled '+lastRoll.join(' and '):'Dice not rolled')}
+function renderDice(){
+ const root=el('diceview');root.replaceChildren();
+ const dots={1:[[50,50]],2:[[26,26],[74,74]],3:[[26,26],[50,50],[74,74]],4:[[26,26],[74,26],[26,74],[74,74]],5:[[26,26],[74,26],[50,50],[26,74],[74,74]],6:[[26,24],[74,24],[26,50],[74,50],[26,76],[74,76]]};
+ const values=lastRoll.length?lastRoll:[0,0];
+ for(const n of values){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('width','72');svg.setAttribute('height','72');
+  svg.setAttribute('class','dice-svg');svg.setAttribute('role','img');svg.setAttribute('aria-label',n?'Die showing '+n:'Die not rolled');
+  const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  for(const [k,v] of Object.entries({x:3,y:3,width:94,height:94,rx:16,fill:'#fffaf0',stroke:'#ad956f','stroke-width':4}))rect.setAttribute(k,v);
+  svg.append(rect);
+  for(const [x,y] of dots[n]||[]){
+   const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   circle.setAttribute('cx',x);circle.setAttribute('cy',y);circle.setAttribute('r',9);circle.setAttribute('fill','#18120f');svg.append(circle);
+  }
+  root.append(svg);
+ }
+ const label=lastRoll.length?'ROLLED '+lastRoll.join(' + '):'ROLL DICE';
+ const words=document.createElement('span');words.className='dice-numbers';words.textContent=label;root.append(words);
+ root.setAttribute('aria-label',label);
+}
 function draw(){
 el('turn').textContent='● '+names[player]+"'S TURN — "+(player?'DARK WOOD':'IVORY')+' ●';el('turn').className='turn'+(player?' dark':'');
 el('roll').disabled=phase!=='roll';el('undo').disabled=!history.length;el('choose').classList.toggle('hidden',phase!=='choose');
