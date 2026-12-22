@@ -11,7 +11,22 @@ function moves(){let out=[];for(let j=0;j<dice.length;j++)if(!used[j])for(let sr
 function draw(){el('turn').textContent=names[player]+"'s turn";el('roll').disabled=phase!=='roll';el('undo').disabled=!history.length;el('choose').classList.toggle('hidden',phase!=='choose');el('bar').innerHTML='BAR: '+names[0]+' '+bar[0]+' | '+names[1]+' '+bar[1]+' <button id="enter">Enter from bar</button>';el('enter').onclick=()=>tap('bar');el('off').innerHTML='BEAR OFF: '+names[0]+' '+off[0]+' | '+names[1]+' '+off[1]+' <button id="bear">Bear off</button>';el('bear').onclick=()=>tap('off');el('board').replaceChildren();for(let i of [...Array(12)].map((_,j)=>23-j).concat([...Array(12)].map((_,j)=>j))){let d=document.createElement('div');d.className='point'+(selected===i?' sel':'')+(selected!==null&&moves().some(m=>m.src===selected&&m.to===i)?' dest':'');d.onclick=()=>tap(i);for(let k=0;k<Math.min(pts[i].n,6);k++){let c=document.createElement('div');c.className='piece p'+pts[i].p;d.append(c)}let n=document.createElement('span');n.className='num';n.textContent=(i+1)+(pts[i].n>6?' ×'+pts[i].n:'');d.append(n);el('board').append(d)}}
 function roll(){if(phase!=='roll')return;let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);ace=a+b===3;extra=a===b;dice=extra?[a,a,a,a]:[a,b];used=dice.map(()=>false);history=[];if(ace){phase='choose';el('buttons').replaceChildren();for(let n=1;n<=6;n++){let b=document.createElement('button');b.textContent=n+'-'+n;b.onclick=()=>choose(n);el('buttons').append(b)}msg('Acey Deucey! Choose any double.')}else{phase='move';msg('Rolled '+a+' and '+b);advance()}draw()}
 function choose(n){phase='move';dice=[1,2,n,n,n,n];used=dice.map(()=>false);extra=true;msg('Play 1, 2, then four '+n+'s');advance();draw()}
-function tap(i){if(phase!=='move')return;if(selected===null){if(i==='bar'&&bar[player]||typeof i==='number'&&pts[i].p===player&&pts[i].n)selected=i;draw();return}let m=moves().find(x=>x.src===selected&&x.to===i);if(!m){selected=null;draw();return}history.push(JSON.stringify({pts,bar,off,used}));if(m.src==='bar')bar[player]--;else if(!--pts[m.src].n)pts[m.src].p=-1;if(m.to==='off')off[player]++;else{let q=pts[m.to];if(q.p===opp(player)&&q.n===1){bar[opp(player]]++;q.n=0}q.p=player;q.n++}used[m.j]=true;selected=null;if(off[player]===15){phase='done';msg('🏆 '+names[player]+' wins!');let b=document.createElement('button');b.textContent='New game';b.onclick=()=>{b.remove();reset()};el('status').append(b)}else advance();draw()}
+function tap(i){
+ if(phase!=='move')return;
+ if(selected===null){if((i==='bar'&&bar[player])||(typeof i==='number'&&pts[i].p===player&&pts[i].n))selected=i;draw();return;}
+ const m=moves().find(x=>x.src===selected&&x.to===i);
+ if(!m){selected=null;draw();return;}
+ history.push(JSON.stringify({pts,bar,off,used}));
+ if(m.src==='bar'){bar[player]--;}else{pts[m.src].n--;if(pts[m.src].n===0)pts[m.src].p=-1;}
+ if(m.to==='off'){off[player]++;}else{
+ const q=pts[m.to];if(q.p===opp(player)&&q.n===1){bar[opp(player)]++;q.n=0;}
+ q.p=player;q.n++;
+ }
+ used[m.j]=true;selected=null;
+ if(off[player]===15){phase='done';msg('🏆 '+names[player]+' wins!');const b=document.createElement('button');b.textContent='New game';b.onclick=()=>{b.remove();reset()};el('status').append(b);}
+ else{advance();}
+ draw();
+}
 function advance(){if(phase!=='move')return;if(moves().length)return;let bonus=extra&&used.some(Boolean);dice=[];used=[];history=[];if(bonus){phase='roll';msg('Bonus roll!')}else{player=opp(player);phase='roll';msg('Next: '+names[player])}}
 function undo(){if(!history.length)return;let s=JSON.parse(history.pop());pts=s.pts;bar=s.bar;off=s.off;used=s.used;selected=null;draw()}
 </script></html>
