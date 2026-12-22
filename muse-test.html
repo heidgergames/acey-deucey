@@ -703,6 +703,7 @@
       </div>
 
       <div class="controls" id="controls">
+        <button class="ctl-btn" id="endTurnBtn" type="button" disabled>✓ End Turn</button>
         <button class="ctl-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
         <button class="ctl-btn" id="hintBtn" type="button" disabled>💡 Hint</button>
         <button class="ctl-btn" id="resignBtn" type="button">⚑ Resign</button>
@@ -1835,6 +1836,7 @@ function renderControls(){
     roll.textContent = "♛ GAME OVER";
     roll.disabled = true;
   }
+  $("endTurnBtn").disabled = phase !== "turnDone" || busy;
   $("undoBtn").disabled = !(phase === "moving" && undoStack.length && !busy);
   $("hintBtn").disabled = !(phase === "moving" && !busy);
   $("resignBtn").disabled = phase === "over" || phase === "cpu" || busy;
@@ -2095,7 +2097,12 @@ function checkWin(player){
    Ben's rules: doubles earn a bonus roll; the acey-deucey bonus is
    unconditional — blocked 1/2 numbers and partial named doubles still
    proceed to choose-doubles / bonus roll. */
-async function finishHumanSegment(){
+async function finishBlockedHumanTurn(){
+  segmentFromBonus = false; aceyStage = -1; phase = "turnDone"; movesLeft = []; usedDice = [];
+  setBanner(turnLabel(turnPlayer) + " — NO LEGAL MOVES", bannerKind(turnPlayer));
+  setStatus("No legal moves. Press <b>End Turn</b> when ready."); renderAll();
+}
+function finishHumanSegment(){
   var gen = gameGen, player = turnPlayer;
   selected = null; dragSrc = null; hintMove = null; tapQueue = [];
   if (rollKind === "acey"){ openPicker(); return; }
@@ -2108,7 +2115,9 @@ async function finishHumanSegment(){
     return;
   }
   segmentFromBonus = false; aceyStage = -1;
-  passTurn(oppOf(player));
+  phase = "turnDone"; movesLeft = []; usedDice = [];
+  setBanner(turnLabel(player) + " — END TURN WHEN READY", bannerKind(player));
+  setStatus("Moves complete. Press <b>End Turn</b> to pass play."); renderAll();
 }
 function passTurn(next){
   selected = null; dragSrc = null; hintMove = null; movesLeft = []; usedDice = [];
@@ -2145,7 +2154,7 @@ async function rollHuman(){
     }
     renderAll();
     await wait(1250);
-    if (gen === gameGen && info.maxUsed === 0 && rollKind === "doubles") passTurn(oppOf(player));
+    if (gen === gameGen && info.maxUsed === 0 && rollKind === "doubles") finishBlockedHumanTurn();
     else if (gen === gameGen) finishHumanSegment();
     return;
   }
@@ -2277,7 +2286,7 @@ async function pickNamed(n){
     heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
     renderAll();
     await wait(1200);
-    if (gen === gameGen) passTurn(oppOf(player));
+    if (gen === gameGen) finishBlockedHumanTurn();
     return;
   }
   setStatus("Chosen doubles <b>" + n + "s</b> ×4" +
@@ -2617,6 +2626,7 @@ document.addEventListener("keydown", function(e){
 });
 
 /* ================= controls ================= */
+$("endTurnBtn").addEventListener("click", function(){ if (phase === "turnDone" && !busy) passTurn(oppOf(turnPlayer)); });
 $("rollBtn").addEventListener("click", function(){
   ensureAudio();
   if (phase === "awaitRoll" || phase === "opening") rollHuman();
