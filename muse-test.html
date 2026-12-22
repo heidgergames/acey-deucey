@@ -619,6 +619,17 @@
     .ring.src,.ring.dest,.dice-tray.roll-ready .die,.roll-btn.ready,.bearoff-btn{ animation:none; }
     .turn-banner.sweep::after{ animation:none; }
   }
+
+/* Chat-first layout: messages own the space; optional extras fold away. */
+.chat .msgs{flex:1 1 auto;min-height:180px;overflow-y:auto;scrollbar-width:thin}
+.chat .starters,.chat .quick,.chat .reactions{flex:0 0 auto}
+.chat .starters.hidden,.chat .quick.hidden,.chat .reactions.hidden{display:none!important}
+.chat .chat-form{flex:0 0 auto;margin-top:auto}
+.chat .chat-extras-toggle{flex:0 0 auto;display:block;margin:6px 12px 2px;padding:9px 12px;
+ border-radius:10px;background:rgba(227,188,94,.13);border:1px solid rgba(227,188,94,.55);
+ color:#ffe9a8;font:700 13px "Jost",sans-serif;cursor:pointer;text-align:center}
+.chat .roll-hist{max-height:38px;overflow:auto}
+
 </style>
 </head>
 <body>
@@ -715,7 +726,8 @@
         <div class="roll-hist" id="rollHist">Rolls will appear here — every throw, on the record.</div>
       </div>
       <div class="msgs" id="msgs"></div>
-      <div class="starters" id="starters">
+      <button type="button" id="chatExtrasToggle" class="chat-extras-toggle" aria-expanded="false">💬 Trash talk & reactions ▾</button>
+      <div class="starters hidden" id="starters">
         <button class="st-dismiss" id="starterDismiss" type="button" aria-label="Dismiss conversation starter">✕</button>
         <div class="st-label">Conversation starter</div>
         <div class="st-text" id="starterText">What’s your ideal first date?</div>
@@ -724,7 +736,7 @@
           <button type="button" id="starterNext">Another</button>
         </div>
       </div>
-      <div class="reactions" id="reactions">
+      <div class="reactions hidden" id="reactions">
         <span class="r-label">React</span>
         <button type="button" data-react="😂" aria-label="React laughing">😂</button>
         <button type="button" data-react="🔥" aria-label="React fire">🔥</button>
@@ -732,7 +744,7 @@
         <button type="button" data-react="😉" aria-label="React wink">😉</button>
         <button type="button" data-react="❤️" aria-label="React heart">❤️</button>
       </div>
-      <div class="quick" id="quickRow">
+      <div class="quick hidden" id="quickRow">
         <button type="button" data-say="Is that your best move? 😂">Is that your best move? 😂</button>
         <button type="button" data-say="You’re going down!">You’re going down!</button>
         <button type="button" data-say="Nice roll. Lucky you!">Nice roll. Lucky you!</button>
@@ -2790,6 +2802,13 @@ $("chatForm").addEventListener("submit", function(e){
   if (!text) return;
   input.value = "";
   sendChat(text);
+});
+$("chatExtrasToggle").addEventListener("click",function(){
+ var open=$("quickRow").classList.contains("hidden");
+ $("quickRow").classList.toggle("hidden",!open);
+ $("reactions").classList.toggle("hidden",!open);
+ $("chatExtrasToggle").setAttribute("aria-expanded",String(open));
+ $("chatExtrasToggle").textContent=open?"💬 Hide trash talk & reactions ▴":"💬 Trash talk & reactions ▾";
 });
 $("quickRow").addEventListener("click", function(e){
   var btn = e.target.closest("button[data-say]");
