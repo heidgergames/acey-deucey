@@ -2138,14 +2138,15 @@ async function rollHuman(){
       setStatus("<b>" + nameOf(player) + "</b> rolled " + dice[0] + " + " + dice[1] + " — no legal moves. Turn passes.");
       if (player === CREAM) heidiLine(LINES.heNoMove, true);
     } else if (rollKind === "doubles"){
-      setStatus("Doubles " + dice[0] + "s, but nothing can move — bonus roll follows.");
+      setStatus("Doubles " + dice[0] + "s are completely blocked — turn forfeited.");
     } else {
       setStatus("Acey-deucey, but neither the 1 nor the 2 can be played — the bonus still stands: choose doubles next.");
       heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
     }
     renderAll();
     await wait(1250);
-    if (gen === gameGen) finishHumanSegment();
+    if (gen === gameGen && info.maxUsed === 0 && rollKind === "doubles") passTurn(oppOf(player));
+    else if (gen === gameGen) finishHumanSegment();
     return;
   }
   if (await maybeAutoBearOff()) return;
@@ -2272,11 +2273,11 @@ async function pickNamed(n){
   ]), true);
   var info = setupSegment(player, [n,n], "named");
   if (info.maxUsed === 0){
-    setStatus("Doubles " + n + "s — but nothing can move. The bonus roll still follows.");
+    setStatus("Chosen doubles " + n + "s are blocked — turn forfeited.");
     heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
     renderAll();
     await wait(1200);
-    if (gen === gameGen) finishHumanSegment();
+    if (gen === gameGen) passTurn(oppOf(player));
     return;
   }
   setStatus("Chosen doubles <b>" + n + "s</b> ×4" +
@@ -2335,7 +2336,7 @@ async function cpuPlayLoop(gen, info){
       await wait(1250);
       if (gen !== gameGen) return;
     } else if (rollKind === "doubles"){
-      setStatus(nameOf(BURG) + "'s doubles can't move — bonus roll follows.");
+      setStatus(nameOf(BURG) + "'s doubles are completely blocked — no checker can move. Turn forfeited.");
       renderAll();
       await wait(1000);
       if (gen !== gameGen) return;
@@ -2346,12 +2347,14 @@ async function cpuPlayLoop(gen, info){
       await wait(1100);
       if (gen !== gameGen) return;
     } else if (rollKind === "named"){
-      setStatus("Her chosen doubles can't move — bonus roll still follows.");
+      setStatus("Her chosen doubles are completely blocked — turn forfeited.");
       heidiLine(LINES.sheNamedPartial, true);
       renderAll();
       await wait(1000);
       if (gen !== gameGen) return;
     }
+    /* House rule: a completely blocked double forfeits the turn, no bonus roll. */
+    if (info.maxUsed === 0 && (rollKind === "doubles" || rollKind === "named")) break;
     /* segment finished: choose doubles, bonus roll, or pass */
     if (rollKind === "acey"){
       if (usedDice.length < 2 && info.maxUsed > 0) heidiLine(LINES.sheForfeit, true);
