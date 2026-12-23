@@ -338,6 +338,14 @@
   .picker-card .crown-big{ font-size:34px; color:var(--gold-hi); line-height:1; }
   .picker-card h2{ margin:4px 0 2px; font-family:"Cinzel",serif; font-size:clamp(22px,3vw,34px); letter-spacing:.06em; color:#fff6e0; }
   .picker-card p{ margin:0 0 12px; color:#e8d5a8; font-size:14.5px; }
+  #doubleChoices{ display:flex; justify-content:center; gap:clamp(3px,1vw,10px); margin:6px auto; }
+  #doubleChoices button{
+    min-height:44px; width:min(14%,70px); border-radius:12px;
+    background:linear-gradient(#fff2bd,#d5a044); color:#371c08;
+    font:bold clamp(15px,2vw,20px) Georgia,serif; cursor:pointer;
+    border:1px solid #ffe9ad; box-shadow:0 3px 5px #17080288;
+  }
+  #doubleChoices button:hover{ background:#fff3c4; }
   .picker-grid{ display:grid; grid-template-columns:repeat(3,auto); gap:9px; justify-content:center; }
   .pick-btn{
     display:flex; gap:5px; align-items:center; cursor:pointer; padding:8px 9px;
@@ -741,6 +749,7 @@
         <div class="move-chips hidden" id="moveChips"><span class="lbl">Moves</span></div>
       </div>
 
+      <div id="doubleChoices" class="hidden" role="group" aria-label="Confirm 1 and 2 and choose doubles"></div>
       <div class="controls" id="controls">
         <button class="ctl-btn" id="endTurnBtn" type="button" disabled>✓ End Turn</button>
         <button class="ctl-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
@@ -1970,6 +1979,9 @@ function renderControls(){
     roll.textContent = "♛ GAME OVER";
     roll.disabled = true;
   }
+  var choosing = phase === "turnDone" && rollKind === "acey" && offOf(state,turnPlayer) < 15;
+  $("doubleChoices").classList.toggle("hidden", !choosing);
+  $("endTurnBtn").textContent = choosing ? "Choose Doubles…" : "✓ End Turn";
   $("endTurnBtn").disabled = phase !== "turnDone" || busy;
   var editable = !busy && (phase === "moving" || phase === "turnDone");
   $("undoBtn").disabled = !editable || !undoStack.length;
@@ -2267,6 +2279,14 @@ function reviewRoll(){
   var step = nextStep(rollKind, usedDice.length);
   var action = offOf(state,turnPlayer) === 15 ? "finish the game" :
     step === "choose" ? "choose doubles" : step === "bonus" ? "take your bonus roll" : "pass play";
+  if (step === "choose" && offOf(state,turnPlayer) < 15){
+    aceyStage = 2;
+    setBanner("ACEY DEUCEY — CHOOSE YOUR DOUBLES", "acey");
+    setStatus((movesLeft.length ? "Remaining dice blocked. " : "") +
+      "Pick a pair below to confirm your moves and keep playing.");
+    renderAll();
+    return;
+  }
   setBanner(turnLabel(turnPlayer) + " — REVIEW", bannerKind(turnPlayer));
   setStatus((!usedDice.length ? "No legal moves." : movesLeft.length ? "Remaining dice blocked." : "Moves complete.") +
     " Press <b>End Turn</b> to " + action + ".");
@@ -2379,6 +2399,15 @@ function buildPicker(){
       btn.appendChild(d1); btn.appendChild(d2);
       btn.addEventListener("click", function(){ pickNamed(n); });
       grid.appendChild(btn);
+      var choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = n + "–" + n;
+      choice.addEventListener("click", function(){
+        if (busy || phase !== "turnDone" || rollKind !== "acey") return;
+        confirmRoll();
+        if (phase === "picking") pickNamed(n);
+      });
+      $("doubleChoices").appendChild(choice);
     })(n);
   }
 }
@@ -2757,6 +2786,7 @@ $("restartBtn").addEventListener("click", function(){
   restoreMove(rollStart);
 });
 function restoreMove(snap){
+  if (rollKind === "acey") aceyStage = 1;
   phase = "moving";
   state = cloneState(snap.state);
   movesLeft = snap.movesLeft.slice(); usedDice = snap.usedDice.slice();

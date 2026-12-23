@@ -34,7 +34,23 @@ for (const mobile of [false, true]) {
       ['cream','moving','acey',2,1]);
     assert.ok(await page.isHidden('#niceBtn'));
     assert.equal(await page.evaluate(() => cues.acey),1);
-    await page.evaluate(() => { settings.mode = '2p'; newGame(); });
+    const choose = page.locator('#doubleChoices button');
+    assert.equal(await choose.count(),6);
+    const playOne = async () => {
+      await page.evaluate(async () => { await executeMoves([currentLegal()[0]]); });
+    };
+    await playOne();
+    assert.ok(await choose.first().isHidden());
+    await playOne();
+    assert.ok(await choose.first().isVisible());
+    await page.click('#undoBtn');
+    assert.ok(await choose.first().isHidden());
+    await playOne();
+    await choose.nth(3)[mobile ? 'tap' : 'click']();
+    assert.deepEqual(await page.evaluate(() => [phase,turnPlayer,rollKind,...movesLeft]),
+      ['moving','cream','named',4,4,4,4]);
+    assert.ok(await choose.first().isHidden());
+    await page.evaluate(() => { cues.clack = 0; settings.mode = '2p'; newGame(); });
     await page.click('#niceBtn');
     await page.click('#niceBurg');
     assert.deepEqual(await page.evaluate(() => [turnPlayer,phase,rollKind,...movesLeft]),
