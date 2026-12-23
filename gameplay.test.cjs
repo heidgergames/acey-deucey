@@ -15,7 +15,16 @@ for (const mobile of [false, true]) {
     page.on('pageerror', e => errors.push(e.message));
     await page.setContent(require('node:fs').readFileSync('muse-difficulty-test.html','utf8'));
     assert.deepEqual(errors, []);
-    await page.evaluate(() => { settings.sound = settings.talk = false; });
+    await page.evaluate(() => {
+      document.querySelector('#setTheme [data-theme="marble"]').click();
+      window.cues = {acey:0,clack:0};
+      for(const key of Object.keys(cues)){
+        const play = sfx[key];
+        sfx[key] = () => { cues[key]++; play(); };
+      }
+      settings.talk = false;
+    });
+    assert.equal(await page.locator('.stone-grain').count(),30);
     await page.click('#niceBtn');
     await page.click('#niceCancel');
     assert.equal(await page.evaluate(() => phase),'opening');
@@ -24,6 +33,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(await page.evaluate(() => [turnPlayer,phase,rollKind,...movesLeft]),
       ['cream','moving','acey',2,1]);
     assert.ok(await page.isHidden('#niceBtn'));
+    assert.equal(await page.evaluate(() => cues.acey),1);
     await page.evaluate(() => { settings.mode = '2p'; newGame(); });
     await page.click('#niceBtn');
     await page.click('#niceBurg');
@@ -48,6 +58,7 @@ for (const mobile of [false, true]) {
     await tapPoint(5); // combined 3+4
     assert.ok(await page.evaluate(() => busy && $('endTurnBtn').disabled && $('boardWrap').getAnimations({subtree:true}).length));
     await page.waitForFunction(() => phase === 'turnDone',null,{timeout:3000});
+    assert.equal(await page.evaluate(() => cues.clack),2);
     await page.click('#undoBtn');
     assert.equal(await page.evaluate(() => usedDice.length),1);
     await page.click('#restartBtn');
@@ -111,7 +122,9 @@ for (const mobile of [false, true]) {
       await executeMoves([currentLegal()[0]]);
       $('restartBtn').click();
       check(movesLeft.join() === '2,1' && opening.length === 4,'restart opening');
+      const celebrations = cues.acey;
       await finish(2);
+      check(cues.acey === celebrations,'duplicate celebration');
       check(phase === 'picking','opening choice');
       await pickNamed(3); await finish(4); bonus();
       newGame();
