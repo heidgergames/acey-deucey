@@ -121,13 +121,13 @@ for (const mobile of [false, true]) {
       handleTap(12); handleTap(9);
     });
     await page.waitForFunction(() => !busy && state.barB === 1);
-    assert.ok(await page.evaluate(() => activeLaugh && activeLaugh.buffer.duration > 0.75 && activeLaugh.buffer.duration < 0.85));
+    assert.ok(await page.evaluate(() => activeLanding && activeLanding.buffer.duration > 0.70 && activeLanding.buffer.duration < 0.74));
     await page.click('#undoBtn');
     await page.evaluate(() => { handleTap(12); handleTap(9); });
     await page.waitForFunction(() => !busy && state.barB === 1);
-    assert.ok(await page.evaluate(() => activeLaugh && activeLaugh.buffer === laughSample));
-    await page.evaluate(() => { stopLaugh(); settings.sound=false; sfx.knock(); });
-    assert.equal(await page.evaluate(() => activeLaugh),null);
+    assert.ok(await page.evaluate(() => activeLanding && activeLanding.buffer === landingSamples.laughData));
+    await page.evaluate(() => { stopLanding(); settings.sound=false; sfx.knock(); });
+    assert.equal(await page.evaluate(() => activeLanding),null);
     await page.evaluate(() => { settings.sound = false; sfx.knock(); newGame(); });
     await page.evaluate(() => { phase = 'moving'; setupSegment(CREAM,[3,4],'normal'); });
     await page.evaluate(async () => {
@@ -233,13 +233,19 @@ for (const mobile of [false, true]) {
       check(currentLegal().every(m=>m.from==='bar' && m.die===4),'higher die');
       await finish(1);
       state = openingState(); state.pts.fill(0); state.pts[0]=15; state.pts[12]=-15;
+      settings.sound = true;
       phase='moving'; setupSegment(CREAM,[1,1],'doubles');
       await executeMoves([currentLegal()[0]]);
+      check(activeLanding && activeLanding.buffer === landingSamples.homeData,'Home Base sound');
       check($('homeMessage').textContent.includes('1/15 — First one home!'),'first home');
       await executeMoves([currentLegal()[0]]);
       check($('homeMessage').textContent.includes('2/15 — Oh, that feels good!'),'next home');
       $('undoBtn').click();
       check($('homeMessage').classList.contains('hidden'),'undo home');
+      selected = 0;
+      await executeMoves(stackMoves(), true);
+      check(state.offC===4 && activeLanding && activeLanding.buffer===landingSamples.homeData,'stack Home Base sound');
+      settings.sound = false;
       state = openingState(); state.pts.fill(0); state.pts[0]=1; state.offC=14; state.pts[12]=-15;
       phase='moving'; setupSegment(CREAM,[4,5],'normal');
       await executeMoves([currentLegal()[0]]);
