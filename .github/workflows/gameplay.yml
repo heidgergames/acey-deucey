@@ -1,0 +1,15 @@
+name: Gameplay
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright@1.62.1
+      - run: CHROME=$(which google-chrome) node --test gameplay.test.cjs
