@@ -666,7 +666,7 @@
       </div>
 
       <div class="board-wrap turn-ben" id="boardWrap" role="application"
-           aria-label="Acey-deucey board. The board begins with all 30 checkers in classic starting positions, tap a glowing checker to move it, drag to choose a destination, tap the dice to swap their order.">
+           aria-label="Acey-deucey board. The board begins with all 30 checkers in classic starting positions, tap a glowing checker then its target, drag to choose a destination, tap the dice to swap their order.">
         <svg class="board-svg" id="boardSvg" viewBox="0 0 1420 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="light-pool"></div>
         <div class="layer" id="numLayer"></div>
@@ -705,6 +705,7 @@
       <div class="controls" id="controls">
         <button class="ctl-btn" id="endTurnBtn" type="button" disabled>✓ End Turn</button>
         <button class="ctl-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
+        <button class="ctl-btn" id="restartBtn" type="button" disabled>↺ Restart Roll</button>
         <button class="ctl-btn" id="hintBtn" type="button" disabled>💡 Hint</button>
         <button class="ctl-btn" id="resignBtn" type="button">⚑ Resign</button>
         <button class="ctl-btn" id="rulesBtn" type="button" aria-label="How to play acey-deucey">? Rules</button>
@@ -779,8 +780,9 @@
       <li><b>No reserve entry at the start.</b> The game begins with all checkers on the board. A checker hit during play must re-enter from the bar before other moves.</li>
       <li><b>Direction.</b> Ivory travels around the board one way, Burgundy the opposite — the arrows on the frame show each player's route home.</li>
       <li><b>Use your dice.</b> Both numbers must be played if a legal sequence allows; if only one can be played, it must be the higher. One checker may use both dice if the middle point is open. A point with 2+ opposing checkers is blocked; a single blot can be hit.</li>
-      <li><b>Doubles.</b> Four moves of that number — and <b>no</b> bonus roll. The turn then passes.</li>
-      <li><b>Acey Deucey (1–2).</b> The signature roll: play the 1 and the 2 as far as legally possible, then <b>choose any doubles</b> (1–1 to 6–6), play four moves, then take a <b>bonus roll</b>. Blocked numbers don't cancel the bonus. Sequence: ACEY DEUCEY → PLAY 1 &amp; 2 → CHOOSE DOUBLES → PLAY FOUR MOVES → BONUS ROLL.</li>
+      <li><b>Doubles.</b> Play up to four moves. Natural and chosen doubles earn a bonus roll unless completely blocked.</li>
+      <li><b>Review.</b> Tap a checker and a target, or drag. Undo takes back one die. Restart Roll restores the original dice and board. End Turn confirms each stage, including blocked rolls.</li>
+      <li><b>Acey Deucey (1–2).</b> The signature roll: play the 1 and the 2 as far as legally possible, then <b>choose any doubles</b> (1–1 to 6–6), play four moves, then take a <b>bonus roll</b>. Blocked 1–2 dice still allow a choice. Completely blocked chosen doubles end the turn. Sequence: ACEY DEUCEY → PLAY 1 &amp; 2 → CHOOSE DOUBLES → PLAY FOUR MOVES → BONUS ROLL.</li>
       <li><b>Hits &amp; the bar.</b> Landing on a blot sends it to the bar. Bar checkers re-enter before anything else — before reserve entry and before board moves.</li>
       <li><b>Bearing off.</b> Once all 15 are entered, none on the bar, and all inside your home board, bear off with the exact die — or a higher die if no friendly checker sits farther from the edge. Tap the bear-off tray when it's legal.</li>
       <li><b>Winning &amp; matches.</b> First to bear off all 15 wins the game. Play a single game, best of 3, or best of 5 (Settings). No doubling cube, no gammon.</li>
@@ -1226,7 +1228,7 @@ var dragSrc = null;
 var hintMove = null;
 var lastMove = null;              /* {from,to,player} for fading gold rings */
 var undoStack = [];
-var tapQueue = [];
+var rollStart;
 var rollHistory = [];
 var wins = { cream:0, burg:0 };   /* games won — the match tally */
 var gamesPlayed = 1;
@@ -1832,6 +1834,9 @@ function renderControls(){
   } else if (phase === "moving"){
     roll.textContent = "⇄ SWAP DICE";
     roll.disabled = busy || !(movesLeft.length === 2 && movesLeft[0] !== movesLeft[1]);
+  } else if (phase === "turnDone"){
+    roll.textContent = "REVIEW";
+    roll.disabled = true;
   } else if (phase === "cpu"){
     roll.textContent = "♛ " + nameOf(BURG).toUpperCase() + "'S TURN";
     roll.disabled = true;
@@ -1840,7 +1845,9 @@ function renderControls(){
     roll.disabled = true;
   }
   $("endTurnBtn").disabled = phase !== "turnDone" || busy;
-  $("undoBtn").disabled = !(phase === "moving" && undoStack.length && !busy);
+  var editable = !busy && (phase === "moving" || phase === "turnDone");
+  $("undoBtn").disabled = !editable || !undoStack.length;
+  $("restartBtn").disabled = !editable || !(undoStack.length || movesLeft[0] !== dice[0]);
   $("hintBtn").disabled = !(phase === "moving" && !busy);
   $("resignBtn").disabled = phase === "over" || phase === "cpu" || busy;
   $("controls").classList.toggle("dimmed", phase === "cpu");
@@ -1971,6 +1978,7 @@ function setupSegment(player, pair, kind){
   movesLeft = pair[0] === pair[1] ? [pair[0],pair[0],pair[0],pair[0]] : pair.slice();
   usedDice = [];
   undoStack = []; selected = null; hintMove = null;
+  if (!isCpu(player)) rollStart = snapshotMove();
   var yours = settings.mode === "cpu" && player === CREAM;
   if (kind === "acey"){
     aceyStage = 1; segmentFromBonus = false;
@@ -2054,7 +2062,7 @@ function matchLineText(){
     ((wins.cream + wins.burg) === 1 ? "" : "s") + " won.";
 }
 function endGame(winner, detail){
-  phase = "over"; selected = null; dragSrc = null; hintMove = null; movesLeft = []; tapQueue = [];
+  phase = "over"; selected = null; dragSrc = null; hintMove = null; movesLeft = [];
   bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
   $("pickerOverlay").classList.add("hidden");
   wins[winner]++;
@@ -2096,35 +2104,54 @@ function checkWin(player){
   endGame(player, nameOf(player) + " bore off all 15 checkers.");
   return true;
 }
-/* a human segment finished: acey picker, bonus roll, or pass the turn.
-   Ben's rules: doubles earn a bonus roll; the acey-deucey bonus is
-   unconditional — blocked 1/2 numbers and partial named doubles still
-   proceed to choose-doubles / bonus roll. */
-async function finishBlockedHumanTurn(){
-  segmentFromBonus = false; aceyStage = -1; phase = "turnDone"; movesLeft = []; usedDice = [];
-  setBanner(turnLabel(turnPlayer) + " — NO LEGAL MOVES", bannerKind(turnPlayer));
-  setStatus("No legal moves. Press <b>End Turn</b> when ready."); renderAll();
+function snapshotMove(){
+  return { state: cloneState(state), movesLeft: movesLeft.slice(), usedDice: usedDice.slice(), lastMove: lastMove };
 }
-function finishHumanSegment(){
-  var gen = gameGen, player = turnPlayer;
-  selected = null; dragSrc = null; hintMove = null; tapQueue = [];
-  if (rollKind === "acey"){ openPicker(); return; }
-  if (rollKind === "named" || rollKind === "doubles"){
-    phase = "awaitRoll"; bonusRoll = true; segmentFromBonus = true; aceyStage = 4;
+// House rules shared with the computer: blocked 1–2 still earns a choice,
+// but a completely blocked natural or chosen double ends the turn.
+function nextStep(kind, played){
+  if (kind === "acey") return "choose";
+  if (played && (kind === "named" || kind === "doubles")) return "bonus";
+  return "pass";
+}
+function reviewRoll(){
+  phase = "turnDone";
+  selected = dragSrc = hintMove = null;
+  var step = nextStep(rollKind, usedDice.length);
+  var action = offOf(state,turnPlayer) === 15 ? "finish the game" :
+    step === "choose" ? "choose doubles" : step === "bonus" ? "take your bonus roll" : "pass play";
+  setBanner(turnLabel(turnPlayer) + " — REVIEW", bannerKind(turnPlayer));
+  setStatus((!usedDice.length ? "No legal moves." : movesLeft.length ? "Remaining dice blocked." : "Moves complete.") +
+    " Press <b>End Turn</b> to " + action + ".");
+  renderAll();
+}
+function confirmRoll(){
+  if (phase !== "turnDone" || busy) return;
+  var step = nextStep(rollKind, usedDice.length);
+  undoStack = [];
+  // Defer chat until the moves can no longer be undone.
+  var opponent = oppOf(turnPlayer);
+  if (barOf(state, opponent) > barOf(rollStart.state, opponent)){
+    addSystem(nameOf(turnPlayer) + " sent " + nameOf(opponent) + " to the bar!");
+    if (turnPlayer === CREAM) heidiLine(LINES.heHits, false);
+  }
+  if (turnPlayer === CREAM && state.offC && !rollStart.state.offC) heidiLine(LINES.heBears, false);
+  if (checkWin(turnPlayer)) return;
+  if (step === "choose") return openPicker();
+  if (step === "bonus"){
+    phase = "awaitRoll"; bonusRoll = segmentFromBonus = true; aceyStage = 4;
     movesLeft = []; usedDice = [];
-    setBanner(turnLabel(player) + " — BONUS ROLL", "acey");
-    setStatus("Doubles resolved — bonus roll for " + nameOf(player) + ". Tap to roll again.");
+    setBanner(turnLabel(turnPlayer) + " — BONUS ROLL", "acey");
+    setStatus("Doubles confirmed. Roll again.");
     renderAll(); scheduleAutoRoll();
     return;
   }
   segmentFromBonus = false; aceyStage = -1;
-  phase = "turnDone"; movesLeft = []; usedDice = [];
-  setBanner(turnLabel(player) + " — END TURN WHEN READY", bannerKind(player));
-  setStatus("Moves complete. Press <b>End Turn</b> to pass play."); renderAll();
+  passTurn(oppOf(turnPlayer));
 }
 function passTurn(next){
   selected = null; dragSrc = null; hintMove = null; movesLeft = []; usedDice = [];
-  undoStack = []; tapQueue = []; bonusRoll = false;
+  undoStack = []; bonusRoll = false;
   turnPlayer = next;
   if (isCpu(next)){ cpuTurn(); return; }
   phase = "awaitRoll";
@@ -2140,98 +2167,45 @@ async function rollHuman(){
   if (phase !== "awaitRoll" || busy) return;
   ensureAudio();
   var gen = gameGen, player = turnPlayer;
-  phase = "moving"; undoStack = []; selected = null; hintMove = null; tapQueue = [];
+  phase = "moving"; undoStack = []; selected = null; hintMove = null;
   renderAll();
   var info = await doRoll(player);
   if (gen !== gameGen) return;
   bonusRoll = false;
-  if (info.maxUsed === 0){
-    if (rollKind === "normal"){
-      setStatus("<b>" + nameOf(player) + "</b> rolled " + dice[0] + " + " + dice[1] + " — no legal moves. Turn passes.");
-      if (player === CREAM) heidiLine(LINES.heNoMove, true);
-    } else if (rollKind === "doubles"){
-      setStatus("Doubles " + dice[0] + "s are completely blocked — turn forfeited.");
-    } else {
-      setStatus("Acey-deucey, but neither the 1 nor the 2 can be played — the bonus still stands: choose doubles next.");
-      heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
-    }
-    renderAll();
-    await wait(1250);
-    if (gen === gameGen && info.maxUsed === 0 && rollKind === "doubles") finishBlockedHumanTurn();
-    else if (gen === gameGen) finishHumanSegment();
-    return;
-  }
-  if (await maybeAutoBearOff()) return;
+  if (!info.maxUsed) return reviewRoll();
   setStatus("Rolled <b>" + dice[0] + (dice[0] === dice[1] ? "s ×4" : " + " + dice[1]) + "</b>" +
     (info.maxUsed < info.total ? " — only " + info.maxUsed + " of those moves can be played" : "") +
     (barOf(state,player) > 0 ? " — on the bar: re-enter before anything else." :
      handOf(state,player) > 0 ? " — reserve first: tap the reserve tray to enter (a blocked entry die may move a board checker)." :
-     " — tap a glowing checker and it moves."));
+     " — tap a glowing checker, then a target."));
   renderAll();
-  while (tapQueue.length && phase === "moving" && !busy){
-    if (autoMoveFrom(tapQueue.shift())) break;
-  }
 }
-/* forced bear-off plays itself, briskly */
-async function maybeAutoBearOff(){
-  while (phase === "moving" && movesLeft.length){
-    var legal = currentLegal();
-    if (legal.length !== 1 || legal[0].to !== "off") return false;
-    setStatus("Bearing off — that one's forced.");
-    await wait(300);
-    var ended = await executeMoves([legal[0]], true);
-    if (ended) return true;
-  }
-  return phase !== "moving";
-}
-/* execute 1 move (tap/drag) or 2 (combined); returns true if the segment ended */
-async function executeMoves(seq, isAuto){
+async function executeMoves(seq){
+  if (busy || phase !== "moving") return;
   var gen = gameGen, player = turnPlayer;
   busy = true; hintMove = null; selected = null; dragSrc = null;
-  if (!isAuto) undoStack.push({ state: cloneState(state), movesLeft: movesLeft.slice(), usedDice: usedDice.slice(), lastMove: lastMove });
   renderMarkers(); renderControls(); renderDice();
-  var wasOff = offOf(state,player), hitAny = false, lastDesc = "";
+  var lastDesc = "";
   for (var i=0;i<seq.length;i++){
     var m = seq[i];
+    undoStack.push(snapshotMove());
     await animateMove(player, m);
     if (gen !== gameGen) return true;
     applyMove(state, player, m);
     movesLeft.splice(movesLeft.indexOf(m.die), 1);
     usedDice.push(m.die);
     lastMove = { from:m.from, to:m.to, player:player };
-    if (m.hit) hitAny = true;
     lastDesc = describeMove(player, m);
     renderAll();
   }
   busy = false;
-  if (hitAny){
-    addSystem(nameOf(player) + " sent " + nameOf(oppOf(player)) + " to the bar!");
-    if (player === CREAM) heidiLine(LINES.heHits, false);
-  }
-  if (offOf(state,player) > 0 && wasOff === 0 && player === CREAM) heidiLine(LINES.heBears, false);
   setStatus(lastDesc);
-  if (checkWin(player)) return true;
-  if (!movesLeft.length || maxUsableDice(state, player, movesLeft) === 0){
-    if (rollKind === "acey" && usedDice.length < 2)
-      heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
-    if (rollKind === "named" && usedDice.length < 4)
-      heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
-    renderAll();
-    await wait(430);
-    if (gen === gameGen) finishHumanSegment();
-    return true;
-  }
+  if (offOf(state, player) === 15 || !currentLegal().length) return reviewRoll();
   if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
   else if (rollKind === "named") setBanner(turnLabel(player) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(player));
   else if (rollKind === "doubles") setBanner(turnLabel(player) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(player));
   else setBanner(turnLabel(player) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(player));
   renderAll();
-  if (await maybeAutoBearOff()) return true;
-  while (tapQueue.length && phase === "moving" && !busy){
-    var loc = tapQueue.shift();
-    if (autoMoveFrom(loc)) return false;
-  }
-  return false;
 }
 function autoMoveFrom(src){
   var legal = currentLegal().filter(function(m){ return m.from === src; });
@@ -2284,19 +2258,11 @@ async function pickNamed(n){
     n + "s it is. Four moves — make them count, darling."
   ]), true);
   var info = setupSegment(player, [n,n], "named");
-  if (info.maxUsed === 0){
-    setStatus("Chosen doubles " + n + "s are blocked — turn forfeited.");
-    heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
-    renderAll();
-    await wait(1200);
-    if (gen === gameGen) finishBlockedHumanTurn();
-    return;
-  }
+  if (!info.maxUsed) return reviewRoll();
   setStatus("Chosen doubles <b>" + n + "s</b> ×4" +
     (info.maxUsed < 4 ? " — only " + info.maxUsed + " can be played; bonus roll follows regardless" : " — play four, then bonus roll") +
     ". Tap a glowing checker.");
   renderAll();
-  if (await maybeAutoBearOff()) return;
 }
 /* ---- Heidi (computer) ---- */
 async function cpuTurn(){
@@ -2366,7 +2332,7 @@ async function cpuPlayLoop(gen, info){
       if (gen !== gameGen) return;
     }
     /* House rule: a completely blocked double forfeits the turn, no bonus roll. */
-    if (info.maxUsed === 0 && (rollKind === "doubles" || rollKind === "named")) break;
+    if (nextStep(rollKind, usedDice.length) === "pass") break;
     /* segment finished: choose doubles, bonus roll, or pass */
     if (rollKind === "acey"){
       if (usedDice.length < 2 && info.maxUsed > 0) heidiLine(LINES.sheForfeit, true);
@@ -2420,7 +2386,7 @@ function newGame(greetKind){
   dice = [1,2]; diceIdle = true; movesLeft = []; usedDice = [];
   rollKind = "normal"; bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
   selected = null; dragSrc = null; hintMove = null; lastMove = null;
-  undoStack = []; tapQueue = []; busy = false;
+  undoStack = []; busy = false;
   $("winOverlay").classList.add("hidden");
   $("pickerOverlay").classList.add("hidden");
   gamesPlayed++;
@@ -2466,7 +2432,7 @@ function swapDice(){
   void tray.offsetWidth;
   tray.classList.add("swapping");
   setStatus("Dice swapped — the <b>" + movesLeft[0] + "</b> plays first now.");
-  renderDice(); renderControls();
+  renderDice(); renderControls(); renderMarkers();
 }
 function handleTap(loc){
   if (phase !== "moving" || busy) return;
@@ -2505,7 +2471,12 @@ function handleTap(loc){
       : "Bear-off unlocks when all 15 are entered and home, " + nameOf(player) + ".");
     return;
   }
-  if (!autoMoveFrom(loc)){
+  if (isMovable(loc)){
+    selected = loc;
+    sfx.select();
+    setStatus("Tap a glowing target, or tap the checker again for the first legal die.");
+    renderAll();
+  } else {
     sfx.dull();
     if (barOf(state,player) > 0)
       setStatus("On the bar — bar checkers re-enter before reserve entry and before any board move.");
@@ -2516,7 +2487,7 @@ function handleTap(loc){
     else if (handOf(state,player) > 0 && currentLegal().some(function(m){ return m.from === "hand"; }))
       setStatus("Reserve first, " + nameOf(player) + " — enter from the reserve tray before moving board checkers.");
     else
-      setStatus("That checker can't move. The glowing ones can — one tap and they go.");
+      setStatus("That checker can't move. The glowing ones can — tap to see targets.");
   }
 }
 
@@ -2539,11 +2510,7 @@ $("boardWrap").addEventListener("pointerdown", function(e){
     return;
   }
   var loc = locFromPoint(pt);
-  if (busy){
-    /* queue rapid taps so fast play never feels locked out */
-    if (tapQueue.length < 2 && loc !== "off") tapQueue.push(loc);
-    return;
-  }
+  if (busy) return;
   downInfo = { x:e.clientX, y:e.clientY, loc:loc, dragging:false, longFired:false, pointerId:e.pointerId };
   try{ $("boardWrap").setPointerCapture(e.pointerId); }catch(err){}
   clearTimeout(longTimer);
@@ -2631,25 +2598,31 @@ document.addEventListener("keydown", function(e){
 });
 
 /* ================= controls ================= */
-$("endTurnBtn").addEventListener("click", function(){ if (phase === "turnDone" && !busy) passTurn(oppOf(turnPlayer)); });
+$("endTurnBtn").addEventListener("click", confirmRoll);
 $("rollBtn").addEventListener("click", function(){
   ensureAudio();
   if (phase === "awaitRoll" || phase === "opening") rollHuman();
   else if (phase === "moving") swapDice();
 });
-$("undoBtn").addEventListener("click", function(){
-  if (phase !== "moving" || busy || !undoStack.length) return;
-  var snap = undoStack.pop();
-  state = snap.state; movesLeft = snap.movesLeft; usedDice = snap.usedDice; lastMove = snap.lastMove;
-  selected = null; hintMove = null; tapQueue = [];
+$("undoBtn").addEventListener("click", function(){ restoreMove(undoStack.pop()); });
+$("restartBtn").addEventListener("click", function(){
+  undoStack = [];
+  restoreMove(rollStart);
+});
+function restoreMove(snap){
+  phase = "moving";
+  state = cloneState(snap.state);
+  movesLeft = snap.movesLeft.slice(); usedDice = snap.usedDice.slice();
+  lastMove = snap.lastMove;
+  selected = hintMove = dragSrc = null;
   if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
   else if (rollKind === "named") setBanner(turnLabel(turnPlayer) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(turnPlayer));
   else if (rollKind === "doubles") setBanner(turnLabel(turnPlayer) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(turnPlayer));
   else setBanner(turnLabel(turnPlayer) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(turnPlayer));
-  setStatus(settings.mode === "cpu" ? "Taken back. Heidi pretends not to notice." : "Taken back.");
+  setStatus("Move restored. Tap a checker to see its targets.");
   sfx.select();
   renderAll();
-});
+}
 $("hintBtn").addEventListener("click", function(){
   if (phase !== "moving" || busy) return;
   var seq = chooseSequence(state, turnPlayer, movesLeft);
