@@ -263,6 +263,15 @@
     content:"♛"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-size:3.4cqw; color:#a12438; opacity:.85;
   }
+  .heidi-side .die, .opening-pair #dieB, .burg-dice .die, #doubleChoices.burg-dice button{
+    background:linear-gradient(145deg,#c43b57,#8c1330 55%,#500a1b);
+    border-color:#edbf75; color:#fff2ce;
+    box-shadow:0 5px 10px #140308aa,inset 0 .23cqw .5cqw #ffb1b966,inset 0 -.4cqw .5cqw #380210aa;
+  }
+  :is(.heidi-side,.burg-dice,.opening-pair #dieB) .pip{
+    background:#fff4d4; box-shadow:inset 0 1px 2px #966538,0 1px 1px #46051a;
+  }
+  .opening-pair #dieB.blank::after,.heidi-side .die.blank::after{ color:#fff1ca; }
   .die.used{ opacity:.34; filter:grayscale(.6); transform:scale(.84) rotate(-6deg); }
   .die.idle{ opacity:.92; }
   .dice-tray.roll-ready .die{ animation:dicePulse 1.05s ease-in-out infinite; }
@@ -724,7 +733,7 @@
           <div class="dice-wrap"><div class="die idle" id="dieB"></div><div class="moves-badge hidden" id="movesBadge"></div></div>
           <div class="dice-note hidden" id="diceNote">Tap dice to swap</div>
         </div>
-        <button class="bearoff-btn hidden" id="bearOffBtn" type="button">Bear Off →</button>
+        <button class="bearoff-btn hidden" id="bearOffBtn" type="button">Home Base →</button>
         <div class="picker-overlay hidden" id="pickerOverlay">
           <div class="picker-card" role="dialog" aria-modal="true" aria-label="Name your double">
             <div class="crown-big">♛</div>
@@ -749,8 +758,10 @@
         <div class="move-chips hidden" id="moveChips"><span class="lbl">Moves</span></div>
       </div>
 
+      <div class="hidden" id="earlyLabel" style="text-align:center;color:var(--gold-hi)">Play 1 &amp; 2 on the board or pick doubles first</div>
       <div id="doubleChoices" class="hidden" role="group" aria-label="Confirm 1 and 2 and choose doubles"></div>
       <div class="controls" id="controls">
+        <button class="gold-btn hidden" id="stackBtn" type="button"></button>
         <button class="ctl-btn" id="endTurnBtn" type="button" disabled>✓ End Turn</button>
         <button class="ctl-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
         <button class="ctl-btn" id="restartBtn" type="button" disabled>↺ Restart Roll</button>
@@ -821,7 +832,7 @@
 
 <dialog class="modal" id="niceDialog" aria-labelledby="niceTitle">
   <h2 id="niceTitle">I’m Really Nice</h2>
-  <p>Who gets a head start? They’ll play 2 and 1, choose doubles, then take their bonus roll. This replaces the opening roll for this game only.</p>
+  <p>Who gets a head start? They can play 1 and 2 or their chosen doubles first. This replaces the opening roll for this game only.</p>
   <div class="modal-actions">
     <button class="ctl-btn" id="niceCancel" type="button">Cancel</button>
     <button class="gold-btn" id="niceCream" type="button"></button>
@@ -842,10 +853,10 @@
       <li><b>Use your dice.</b> Both numbers must be played if a legal sequence allows; if only one can be played, it must be the higher. One checker may use both dice if the middle point is open. A point with 2+ opposing checkers is blocked; a single blot can be hit.</li>
       <li><b>Doubles.</b> Play up to four moves. Natural and chosen doubles earn a bonus roll unless completely blocked.</li>
       <li><b>Review.</b> Tap a checker and a target, or drag. Undo takes back one die. Restart Roll restores the original dice and board. End Turn confirms each stage, including blocked rolls.</li>
-      <li><b>Acey Deucey (1–2).</b> The signature roll: play the 1 and the 2 as far as legally possible, then <b>choose any doubles</b> (1–1 to 6–6), play four moves, then take a <b>bonus roll</b>. Blocked 1–2 dice still allow a choice. Completely blocked chosen doubles end the turn. Sequence: ACEY DEUCEY → PLAY 1 &amp; 2 → CHOOSE DOUBLES → PLAY FOUR MOVES → BONUS ROLL.</li>
+      <li><b>Acey Deucey (1–2).</b> Play the 1 and 2 first, or choose doubles before moving and play the original 1 and 2 afterward. Finish both stages before the bonus roll. Blocked 1–2 dice still allow a choice. Completely blocked chosen doubles end the turn. Select a stack during doubles to move several checkers together.</li>
       <li><b>Hits &amp; the bar.</b> Landing on a blot sends it to the bar. Bar checkers re-enter before anything else — before reserve entry and before board moves.</li>
-      <li><b>Bearing off.</b> Once all 15 are entered, none on the bar, and all inside your home board, bear off with the exact die — or a higher die if no friendly checker sits farther from the edge. Tap the bear-off tray when it's legal.</li>
-      <li><b>Winning &amp; matches.</b> First to bear off all 15 wins the game. Play a single game, best of 3, or best of 5 (Settings). No doubling cube, no gammon.</li>
+      <li><b>Home Base.</b> Once all 15 are entered, none on the bar, and all inside your home board, move to Home Base with the exact die — or a higher die if no friendly checker sits farther from the edge. Tap Home Base when it's legal.</li>
+      <li><b>Winning &amp; matches.</b> First to get all 15 to Home Base wins the game. Play a single game, best of 3, or best of 5 (Settings). No doubling cube, no gammon.</li>
     </ul>
     <div class="modal-actions">
       <button class="gold-btn" id="rulesClose" type="button">Back to the Table</button>
@@ -1291,6 +1302,10 @@ var hintMove = null;
 var lastMove = null;              /* {from,to,player} for fading gold rings */
 var undoStack = [];
 var rollStart;
+var deferredPair = null;
+function canChooseFirst(){
+  return phase === "moving" && !busy && rollKind === "acey" && !usedDice.length;
+}
 var rollHistory = [];
 var wins = { cream:0, burg:0 };   /* games won — the match tally */
 var gamesPlayed = 1;
@@ -1540,12 +1555,12 @@ var LINES = {
     "Nowhere to go? Sit with me a moment, then."
   ],
   sheBears: [
-    "Bearing off. Race you home, Ben.",
+    "Home Base! Race you there, Ben.",
     "One home. The finish line looks good from here.",
     "Off the board she goes. Catch up, darling."
   ],
   heBears: [
-    "Bearing off already? The race is on, Ben.",
+    "Home Base already? The race is on, Ben.",
     "One home for you. The race is on.",
     "Look at you, nearly home. Don't trip now."
   ],
@@ -1665,8 +1680,8 @@ function buildBoardSvg(){
   s += '<rect x="' + X(90.9) + '" y="' + Y(3.4) + '" width="' + X(7.4) + '" height="' + Y(93.2) + '"'
      + ' rx="12" fill="url(#trayG)" stroke="rgba(255,233,168,.75)" stroke-width="3"/>';
   s += '<line x1="' + X(90.9) + '" y1="' + Y(50) + '" x2="' + X(98.3) + '" y2="' + Y(50) + '" stroke="rgba(255,233,168,.45)" stroke-width="3"/>';
-  s += '<text x="' + X(TRAY_X) + '" y="' + Y(47.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.75)" font-family="Jost,sans-serif" font-weight="600">OFF</text>';
-  s += '<text x="' + X(TRAY_X) + '" y="' + Y(55.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.85)" font-family="Jost,sans-serif" font-weight="600">OFF</text>';
+  s += '<text x="' + X(TRAY_X) + '" y="' + Y(47.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.75)" font-family="Jost,sans-serif" font-weight="600">HOME</text>';
+  s += '<text x="' + X(TRAY_X) + '" y="' + Y(55.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.85)" font-family="Jost,sans-serif" font-weight="600">BASE</text>';
   /* reserve tray (left): burgundy top, ivory bottom — distinct from the bar */
   s += '<rect x="' + X(0.8) + '" y="' + Y(3.4) + '" width="' + X(7.9) + '" height="' + Y(93.2) + '"'
      + ' rx="12" fill="url(#trayG)" stroke="rgba(255,233,168,.75)" stroke-width="3"/>';
@@ -1889,6 +1904,9 @@ function renderDice(){
   var tray = $("diceTray"), a = $("dieA"), b = $("dieB"), badge = $("movesBadge");
   var heidiSide = turnPlayer === BURG && phase !== "opening";
   tray.classList.toggle("heidi-side", heidiSide);
+  tray.classList.toggle("opening-pair", phase === "opening");
+  $("pickerGrid").classList.toggle("burg-dice", heidiSide);
+  $("doubleChoices").classList.toggle("burg-dice", heidiSide);
   tray.classList.toggle("roll-ready", (phase === "awaitRoll" || phase === "opening") && !busy);
   badge.classList.add("hidden");
   if (diceIdle){
@@ -1980,8 +1998,16 @@ function renderControls(){
     roll.disabled = true;
   }
   var choosing = phase === "turnDone" && rollKind === "acey" && offOf(state,turnPlayer) < 15;
-  $("doubleChoices").classList.toggle("hidden", !choosing);
+  var early = canChooseFirst();
+  $("earlyLabel").classList.toggle("hidden", !early);
+  $("doubleChoices").classList.toggle("hidden", !choosing && !early);
+  $("doubleChoices").setAttribute("aria-label", early ? "Play doubles first" : "Confirm and choose doubles");
+  var stack = stackMoves();
+  $("stackBtn").classList.toggle("hidden", stack.length < 2);
+  if (stack.length >= 2) $("stackBtn").textContent = "Move " + stack.length + " × " + stack[0].die + " together";
   $("endTurnBtn").textContent = choosing ? "Choose Doubles…" : "✓ End Turn";
+  if (rollKind === "namedFirst" && phase === "turnDone" && offOf(state,turnPlayer) < 15)
+    $("endTurnBtn").textContent = "Continue to 1 & 2";
   $("endTurnBtn").disabled = phase !== "turnDone" || busy;
   var editable = !busy && (phase === "moving" || phase === "turnDone");
   $("undoBtn").disabled = !editable || !undoStack.length;
@@ -2002,6 +2028,10 @@ function renderRollHistory(){
 }
 function renderAceySteps(){
   var box = $("aceySteps");
+  var reversed = rollKind === "namedFirst" || rollKind === "tailBonus" || rollKind === "tailPass";
+  box.children[1].textContent = reversed ? "Choose Doubles" : "Play 1 & 2";
+  box.children[2].textContent = reversed ? "Play Four Moves" : "Choose Doubles";
+  box.children[3].textContent = reversed ? "Play 1 & 2" : "Play Four Moves";
   box.classList.toggle("show", aceyStage >= 0 && phase !== "over");
   Array.prototype.forEach.call(box.children, function(el, i){
     el.classList.toggle("on", i === aceyStage);
@@ -2072,7 +2102,7 @@ async function animateMove(player, m){
 }
 function describeMove(player, m){
   var who = (settings.mode === "cpu" && player === CREAM) ? "You" : nameOf(player);
-  var to = m.to === "off" ? "off the board" : String(m.to + 1);
+  var to = m.to === "off" ? "Home Base" : String(m.to + 1);
   var txt;
   if (m.from === "hand") txt = who + " entered from reserve → " + to;
   else if (m.from === "bar") txt = who + " came in off the bar → " + to;
@@ -2114,6 +2144,7 @@ function setupSegment(player, pair, kind){
   dice = pair.slice();
   diceIdle = false;
   rollKind = kind;
+  if (kind !== "namedFirst") deferredPair = null;
   turnPlayer = player;
   movesLeft = pair[0] === pair[1] ? [pair[0],pair[0],pair[0],pair[0]] : pair.slice();
   usedDice = [];
@@ -2122,13 +2153,19 @@ function setupSegment(player, pair, kind){
   var yours = settings.mode === "cpu" && player === CREAM;
   if (kind === "acey"){
     aceyStage = 1; segmentFromBonus = false;
-    setBanner("ACEY DEUCEY! " + (yours ? "YOU" : nameOf(player).toUpperCase()) + " ROLLED 1 + 2 — PLAY 1 & 2", "acey");
+    setBanner("ACEY DEUCEY! " + (yours ? "YOU" : nameOf(player).toUpperCase()) + " ROLLED 1 + 2 — CHOOSE YOUR ORDER", "acey");
     sfx.acey();
     heidiLine(player === CREAM ? LINES.heAcey : LINES.sheAcey, true);
   } else if (kind === "doubles"){
     if (!segmentFromBonus) aceyStage = -1;
     setBanner(turnLabel(player) + " — DOUBLES " + pair[0] + "s ×4", bannerKind(player));
     heidiLine(player === CREAM ? LINES.heDoubles : LINES.sheDoubles, false);
+  } else if (kind === "namedFirst"){
+    aceyStage = 2;
+    setBanner("DOUBLES " + pair[0] + "s ×4 — THEN 1 & 2", "acey");
+  } else if (kind === "tailBonus" || kind === "tailPass"){
+    aceyStage = 3;
+    setBanner("ACEY DEUCEY — PLAY 1 & 2", "acey");
   } else if (kind === "named"){
     aceyStage = 3;
     setBanner(turnLabel(player) + " — CHOSEN DOUBLES " + pair[0] + "s ×4", bannerKind(player));
@@ -2260,7 +2297,7 @@ function endGame(winner, detail){
 }
 function checkWin(player){
   if (offOf(state, player) < 15) return false;
-  endGame(player, nameOf(player) + " bore off all 15 checkers.");
+  endGame(player, nameOf(player) + " got all 15 checkers to Home Base.");
   return true;
 }
 function snapshotMove(){
@@ -2269,6 +2306,8 @@ function snapshotMove(){
 // House rules shared with the computer: blocked 1–2 still earns a choice,
 // but a completely blocked natural or chosen double ends the turn.
 function nextStep(kind, played){
+  if (kind === "namedFirst") return "remaining";
+  if (kind === "tailBonus") return "bonus";
   if (kind === "acey") return "choose";
   if (played && (kind === "named" || kind === "doubles")) return "bonus";
   return "pass";
@@ -2279,6 +2318,13 @@ function reviewRoll(){
   var step = nextStep(rollKind, usedDice.length);
   var action = offOf(state,turnPlayer) === 15 ? "finish the game" :
     step === "choose" ? "choose doubles" : step === "bonus" ? "take your bonus roll" : "pass play";
+  if (step === "remaining" && offOf(state,turnPlayer) < 15){
+    setBanner("REVIEW DOUBLES — 1 & 2 NEXT", "acey");
+    setStatus((usedDice.length ? "Doubles complete." : "Doubles blocked. No bonus roll.") +
+      " Confirm to play the original 1 and 2.");
+    renderAll();
+    return;
+  }
   if (step === "choose" && offOf(state,turnPlayer) < 15){
     aceyStage = 2;
     setBanner("ACEY DEUCEY — CHOOSE YOUR DOUBLES", "acey");
@@ -2304,6 +2350,13 @@ function confirmRoll(){
   }
   if (turnPlayer === CREAM && state.offC && !rollStart.state.offC) heidiLine(LINES.heBears, false);
   if (checkWin(turnPlayer)) return;
+  if (step === "remaining"){
+    phase = "moving";
+    var info = setupSegment(turnPlayer, deferredPair, usedDice.length ? "tailBonus" : "tailPass");
+    if (!info.maxUsed) return reviewRoll();
+    setStatus("Now play the original 1 and 2.");
+    return;
+  }
   if (step === "choose") return openPicker();
   if (step === "bonus"){
     phase = "awaitRoll"; bonusRoll = segmentFromBonus = true; aceyStage = 4;
@@ -2347,28 +2400,72 @@ async function rollHuman(){
      " — tap a glowing checker, then a target."));
   renderAll();
 }
-async function executeMoves(seq){
+// Simulate each die to enforce bar priority, hits and maximal dice use.
+function stackMoves(){
+  if (busy || phase !== "moving" || selected === null || dice[0] !== dice[1] || movesLeft.length < 2) return [];
+  var sim = cloneState(state), remaining = movesLeft.slice(), seq = [];
+  while (remaining.length){
+    var m = legalFirstMoves(sim,turnPlayer,remaining).find(function(move){ return move.from === selected; });
+    if (!m) break;
+    seq.push(m);
+    applyMove(sim,turnPlayer,m);
+    remaining.shift();
+  }
+  return seq;
+}
+$("stackBtn").addEventListener("click", function(){
+  var seq = stackMoves();
+  if (seq.length >= 2) executeMoves(seq, true);
+});
+async function animateStack(player, seq){
+  var visual = cloneState(state), target = cloneState(state), flights = [];
+  seq.forEach(function(m){
+    var from = posOf(m.from,player,topStackIndex(visual,m.from,player));
+    if (m.from === "bar") visual[player === CREAM ? "barC" : "barB"]--;
+    else if (m.from === "hand") visual[player === CREAM ? "handC" : "handB"]--;
+    else visual.pts[m.from] -= signOf(player);
+    var index = m.to === "off" ? offOf(target,player) : m.hit ? 0 : Math.min(Math.abs(target.pts[m.to]),4);
+    var to = posOf(m.to,player,index);
+    applyMove(target,player,m);
+    flights.push(animateChecker(player,from,to,Math.round(260*speedMul()),m.from === "bar" || m.to === "off"));
+  });
+  renderCheckers(visual);
+  await Promise.all(flights);
+  sfx.clack();
+  if (seq[0].hit){
+    sfx.knock();
+    var other = oppOf(player), point = seq[0].to;
+    renderCheckers(target);
+    await animateChecker(other,pointPos(point,0),barPos(other,Math.min(barOf(state,other),3)),180,true);
+  }
+}
+async function executeMoves(seq, together){
   if (busy || phase !== "moving") return;
   var gen = gameGen, player = turnPlayer;
   busy = true; hintMove = null; selected = null; dragSrc = null;
   renderMarkers(); renderControls(); renderDice();
   var lastDesc = "";
+  if (together){
+    await animateStack(player, seq);
+    if (gen !== gameGen) return;
+  }
   for (var i=0;i<seq.length;i++){
     var m = seq[i];
     undoStack.push(snapshotMove());
-    await animateMove(player, m);
+    if (!together) await animateMove(player, m);
     if (gen !== gameGen) return true;
     applyMove(state, player, m);
     movesLeft.splice(movesLeft.indexOf(m.die), 1);
     usedDice.push(m.die);
     lastMove = { from:m.from, to:m.to, player:player };
     lastDesc = describeMove(player, m);
-    renderAll();
+    if (!together) renderAll();
   }
   busy = false;
   setStatus(lastDesc);
   if (offOf(state, player) === 15 || !currentLegal().length) return reviewRoll();
-  if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
+  if (rollKind === "acey") setBanner(usedDice.length ? "ACEY DEUCEY — FINISH 1 & 2" : "ACEY DEUCEY — CHOOSE YOUR ORDER", "acey");
+  else if (rollKind === "namedFirst") setBanner(movesLeft.length + " × " + dice[0] + " LEFT — THEN 1 & 2", "acey");
   else if (rollKind === "named") setBanner(turnLabel(player) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(player));
   else if (rollKind === "doubles") setBanner(turnLabel(player) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(player));
   else setBanner(turnLabel(player) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(player));
@@ -2403,6 +2500,11 @@ function buildPicker(){
       choice.type = "button";
       choice.textContent = n + "–" + n;
       choice.addEventListener("click", function(){
+        if (canChooseFirst()){
+          deferredPair = movesLeft.slice();
+          phase = "picking";
+          return pickNamed(n);
+        }
         if (busy || phase !== "turnDone" || rollKind !== "acey") return;
         confirmRoll();
         if (phase === "picking") pickNamed(n);
@@ -2432,8 +2534,9 @@ async function pickNamed(n){
     "Choosing " + n + "s. I do love a man who knows what he wants.",
     n + "s it is. Four moves — make them count, darling."
   ]), true);
-  var info = setupSegment(player, [n,n], "named");
+  var info = setupSegment(player, [n,n], deferredPair ? "namedFirst" : "named");
   if (!info.maxUsed) return reviewRoll();
+  if (deferredPair) return setStatus("Play up to four " + n + "s, then the original 1 and 2.");
   setStatus("Chosen doubles <b>" + n + "s</b> ×4" +
     (info.maxUsed < 4 ? " — only " + info.maxUsed + " can be played; bonus roll follows regardless" : " — play four, then bonus roll") +
     ". Tap a glowing checker.");
@@ -2559,7 +2662,7 @@ function newGame(greetKind){
   phase = "opening";
   turnPlayer = CREAM;
   dice = [1,2]; diceIdle = true; movesLeft = []; usedDice = [];
-  rollKind = "normal"; bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
+  deferredPair = null; rollKind = "normal"; bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
   selected = null; dragSrc = null; hintMove = null; lastMove = null;
   undoStack = []; busy = false;
   $("winOverlay").classList.add("hidden");
@@ -2642,8 +2745,8 @@ function handleTap(loc){
   if (loc === "off"){
     sfx.dull();
     setStatus(allHome(state,player)
-      ? "No bear-off with those dice — exact die, or higher only from your farthest checker."
-      : "Bear-off unlocks when all 15 are entered and home, " + nameOf(player) + ".");
+      ? "No move to Home Base with those dice — exact die, or higher only from your farthest checker."
+      : "Home Base unlocks when all 15 are entered and home, " + nameOf(player) + ".");
     return;
   }
   if (isMovable(loc)){
@@ -2792,7 +2895,8 @@ function restoreMove(snap){
   movesLeft = snap.movesLeft.slice(); usedDice = snap.usedDice.slice();
   lastMove = snap.lastMove;
   selected = hintMove = dragSrc = null;
-  if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
+  if (rollKind === "acey") setBanner(usedDice.length ? "ACEY DEUCEY — FINISH 1 & 2" : "ACEY DEUCEY — CHOOSE YOUR ORDER", "acey");
+  else if (rollKind === "namedFirst") setBanner(movesLeft.length + " × " + dice[0] + " LEFT — THEN 1 & 2", "acey");
   else if (rollKind === "named") setBanner(turnLabel(turnPlayer) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(turnPlayer));
   else if (rollKind === "doubles") setBanner(turnLabel(turnPlayer) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(turnPlayer));
   else setBanner(turnLabel(turnPlayer) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(turnPlayer));
@@ -2807,7 +2911,7 @@ $("hintBtn").addEventListener("click", function(){
   hintMove = seq.moves[0];
   selected = hintMove.from;
   var from = hintMove.from === "bar" ? "the bar" : hintMove.from === "hand" ? "the reserve" : "point " + (hintMove.from + 1);
-  var to = hintMove.to === "off" ? "off the board" : "point " + (hintMove.to + 1);
+  var to = hintMove.to === "off" ? "Home Base" : "point " + (hintMove.to + 1);
   setStatus("Hint: " + (hintMove.from === "hand" ? "enter from" : "move from") + " <b>" + from + "</b> to <b>" + to + "</b>" +
     (hintMove.hit ? " — and hit the blot!" : ".") + " Tap the target to play it.");
   sfx.select();
