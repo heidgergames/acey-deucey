@@ -65,6 +65,21 @@ for (const mobile of [false, true]) {
     assert.deepEqual(await page.evaluate(() => [state,dice,movesLeft]),[initial,[3,4],[3,4]]);
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.evaluate(async () => {
+      settings.sound = true;
+      state.pts[11]++; state.pts[9]--;
+      renderAll();
+      handleTap(12); handleTap(9);
+    });
+    await page.waitForFunction(() => !busy && state.barB === 1);
+    const firstHit = await page.evaluate(() => lastHitEffect);
+    assert.ok(firstHit >= 0);
+    await page.click('#undoBtn');
+    await page.evaluate(() => { handleTap(12); handleTap(9); });
+    await page.waitForFunction(() => !busy && state.barB === 1);
+    assert.notEqual(await page.evaluate(() => lastHitEffect),firstHit);
+    await page.evaluate(() => { settings.sound = false; sfx.knock(); newGame(); });
+    await page.evaluate(() => { phase = 'moving'; setupSegment(CREAM,[3,4],'normal'); });
+    await page.evaluate(async () => {
       function check(ok,msg){ if (!ok) throw Error(msg); }
       for (const id of ['chatInput','endTurnBtn','restartBtn','undoBtn','rollBtn']){
         const r = $(id).getBoundingClientRect();

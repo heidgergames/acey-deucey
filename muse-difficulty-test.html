@@ -1325,6 +1325,49 @@ function noiseBurst(dur, gain, when, freq){
   src.connect(f); f.connect(g); g.connect(ctx.destination);
   src.start(t);
 }
+// Keep hit effects independent of dice and AI randomness.
+var lastHitEffect = -1;
+function comicHit(){
+  var ctx = ensureAudio();
+  if (!ctx) return;
+  var lines = ["Ha ha!", "Boom!", "Take that!", "Sweep the leg!"];
+  var voice = window.speechSynthesis && window.SpeechSynthesisUtterance &&
+    speechSynthesis.getVoices().find(function(v){ return v.localService && /^en[-_]/i.test(v.lang); });
+  var count = voice ? 4 + lines.length : 4;
+  var draw = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+  var previous = lastHitEffect >= 0 && lastHitEffect < count;
+  var index = Math.floor(draw * (previous ? count - 1 : count));
+  if (previous && index >= lastHitEffect) index++;
+  lastHitEffect = index;
+  if (index >= 4 && !speechSynthesis.speaking && !speechSynthesis.pending){
+    var line = new SpeechSynthesisUtterance(lines[index-4]);
+    line.voice = voice; line.lang = voice.lang;
+    line.rate = 1.16; line.pitch = 1.18; line.volume = .65;
+    speechSynthesis.speak(line);
+    return;
+  }
+  function slide(from, to, start, duration, volume){
+    var osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + start;
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(from,t);
+    osc.frequency.exponentialRampToValueAtTime(to,t+duration);
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(volume,t+.009);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t+duration);
+  }
+  switch(index % 4){
+    case 0: // rubber spring
+      slide(150,920,0,.26,.18); slide(610,230,.12,.23,.12); break;
+    case 1: // cannon pop
+      noiseBurst(.105,.22,0,430); slide(280,48,0,.42,.28); break;
+    case 2: // double chuckle
+      slide(470,205,0,.16,.19); slide(390,160,.13,.2,.17); break;
+    case 3: // slide whistle
+      slide(1240,185,.025,.39,.13); slide(190,370,.27,.13,.12); break;
+  }
+}
 var sfx = {
   dice: function(){ for (var i=0;i<5;i++) noiseBurst(0.04, 0.13, i*0.062, 1900 + Math.random()*1500); },
   clack:function(){
@@ -1337,7 +1380,7 @@ var sfx = {
     tone(2130*pitch, .082, "sine", .046);
     tone(3560*pitch, .042, "sine", .024);
   },
-  knock:function(){ noiseBurst(0.09, 0.27, 0, 560); tone(140, 0.16, "triangle", 0.1); tone(392, 0.13, "sine", 0.045, 0.05); },
+  knock:comicHit,
   thud: function(){ noiseBurst(0.07, 0.16, 0, 420); tone(120, 0.12, "sine", 0.07); },
   select:function(){ tone(680, 0.055, "sine", 0.03); },
   swap: function(){ tone(520, 0.06, "sine", 0.04); tone(780, 0.06, "sine", 0.04, 0.06); },
