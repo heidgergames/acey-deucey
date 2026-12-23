@@ -1,0 +1,2896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>ACEY DEUCEY 3.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Jost:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root{
+    --gold:#e3bc5e; --gold-hi:#ffe9a8; --gold-dim:#9a7c3c;
+    --burg:#8e1830; --burg-hi:#c12747; --cream:#fff3d6; --cream-dim:#d8c49a;
+    --ink:#160c06;
+  }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Jost", system-ui, sans-serif; color:var(--cream);
+    background:#0a0503; min-height:100dvh; overflow-x:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  /* lounge backdrop: deep walnut + burgundy felt, warm light pool, vignette (all vector/CSS, razor sharp) */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:-2;
+    background:
+      repeating-linear-gradient(93deg, rgba(255,190,110,.028) 0 2px, transparent 2px 7px),
+      repeating-linear-gradient(87deg, rgba(0,0,0,.16) 0 1px, transparent 1px 11px),
+      radial-gradient(90% 70% at 50% 30%, #4a1a12 0%, #2c1008 46%, #140702 100%);
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(75% 55% at 38% 42%, rgba(255,196,110,.20), rgba(0,0,0,0) 62%),
+      radial-gradient(125% 95% at 50% 0%, rgba(0,0,0,0) 38%, rgba(0,0,0,.78) 100%);
+  }
+  .wrap{ max-width:1560px; margin:0 auto; padding:8px 12px 10px; }
+
+  /* ---------- compact header ---------- */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .player-card{
+    display:flex; align-items:center; gap:10px; min-width:190px;
+    background:linear-gradient(160deg, rgba(52,30,17,.94), rgba(22,12,7,.96));
+    border:1.5px solid rgba(227,188,94,.45); border-radius:14px; padding:6px 14px 6px 7px;
+    box-shadow:0 6px 20px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,233,168,.16);
+    transition:opacity .25s, filter .25s, border-color .25s, box-shadow .25s, transform .25s;
+  }
+  .player-card.right{ flex-direction:row-reverse; text-align:right; padding:6px 7px 6px 14px; }
+  .player-card.active{
+    border-color:var(--gold-hi); transform:scale(1.03);
+    box-shadow:0 0 0 2px rgba(255,233,168,.75), 0 8px 26px rgba(0,0,0,.6), 0 0 30px rgba(227,188,94,.55);
+  }
+  .player-card.inactive{ opacity:.56; filter:grayscale(.45) brightness(.75); }
+  .avatar{
+    width:42px; height:42px; border-radius:50%; flex:0 0 auto; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    font-family:"Cinzel",serif; font-weight:800; font-size:20px; border:2px solid var(--gold);
+    box-shadow:inset 0 -4px 8px rgba(0,0,0,.35), inset 0 3px 6px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.5);
+  }
+  .avatar.ben{ background:radial-gradient(circle at 35% 28%, #fffdf4, #f0d9a4 68%, #c49a3f); color:#5d0f1d; }
+  .avatar.heidi{ background:radial-gradient(circle at 35% 28%, #d84a63, #8e1830 70%, #4a0d18); color:var(--cream); }
+  .avatar .dot{ position:absolute; right:-1px; bottom:1px; width:11px; height:11px; border-radius:50%; background:#57c96b; border:2px solid #1c110a; }
+  .pc-name{ font-family:"Cinzel",serif; font-weight:800; font-size:18px; letter-spacing:.05em; line-height:1.05; color:#fff6e0; }
+  .pc-sub{ font-size:12.5px; color:var(--cream-dim); white-space:nowrap; }
+  .pc-sub b{ color:var(--gold-hi); font-weight:600; }
+  .titlebox{ text-align:center; flex:1 1 auto; min-width:0; }
+  .titlebox h1{
+    margin:0; font-family:"Cinzel",serif; font-weight:800; letter-spacing:.1em;
+    font-size:clamp(19px,2.6vw,32px); line-height:1; white-space:nowrap;
+    background:linear-gradient(180deg,#fff3c4 0%, #eec96f 48%, #b98c34 80%, #eec96f 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,.7));
+  }
+  .titlebox h1 .ver{ font-size:.44em; letter-spacing:.14em; vertical-align:.8em; }
+  .tagline{ margin-top:2px; font-size:11.5px; letter-spacing:.3em; color:#e6d3ab; text-transform:uppercase; white-space:nowrap; }
+
+  /* ---------- stage ---------- */
+  .stage{ display:grid; grid-template-columns:minmax(0,1fr) 302px; gap:12px; margin-top:7px; align-items:start; }
+  .board-col{ min-width:0; --chrome:242px; }
+  /* acey-steps row (~30px) is part of the stack while it shows: reserve it
+     only then, so the board shrinks for the sequence, not permanently */
+  .board-col:has(.acey-steps.show){ --chrome:272px; }
+
+  /* headline turn banner */
+  .turn-banner{
+    position:relative; overflow:hidden; margin-inline:auto;
+    width:min(100%, calc((100dvh - var(--chrome)) * 1.42));
+    display:flex; align-items:center; justify-content:center; gap:.45em;
+    padding:.30em .6em; border-radius:14px; text-align:center;
+    font-family:"Cinzel",serif; font-weight:800; letter-spacing:.055em;
+    font-size:clamp(19px,2.5vw,30px); line-height:1.15; text-wrap:balance;
+    border:2px solid var(--gold-hi); color:#3d2405;
+    background:linear-gradient(180deg,#fff0bc 0%, #f0cd72 45%, #c79a3a 100%);
+    box-shadow:0 10px 28px rgba(0,0,0,.6), 0 0 34px rgba(227,188,94,.45), inset 0 1px 0 #fffbe8;
+    transition:background .22s, color .22s, box-shadow .22s, border-color .22s;
+  }
+  .turn-banner.heidi{
+    color:#fff1d6; border-color:#ffb3c0;
+    background:linear-gradient(180deg,#d84a63 0%, #a12438 48%, #5d0f1d 100%);
+    box-shadow:0 10px 28px rgba(0,0,0,.6), 0 0 34px rgba(193,39,71,.55), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .turn-banner.acey{
+    color:#3d2405; border-color:#fffbe8;
+    background:linear-gradient(180deg,#ffffff 0%, #ffe9a8 40%, #e3bc5e 100%);
+    box-shadow:0 10px 28px rgba(0,0,0,.6), 0 0 48px rgba(255,233,168,.85);
+  }
+  .turn-banner .tb-icon{ font-size:.92em; }
+  .turn-banner::after{
+    content:""; position:absolute; top:0; bottom:0; width:38%; left:-45%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent);
+    transform:skewX(-18deg); pointer-events:none;
+  }
+  .turn-banner.sweep::after{ animation:sweep .55s ease-out; }
+  @keyframes sweep{ from{ left:-45%; } to{ left:110%; } }
+
+  /* ---------- board ---------- */
+  .board-wrap{
+    position:relative; margin:7px auto 0; container-type:inline-size;
+    width:min(100%, calc((100dvh - var(--chrome)) * 1.42));
+    aspect-ratio:1.42; border-radius:18px; overflow:hidden;
+    background:linear-gradient(160deg,#5a3016,#331a0a 55%,#241105);
+    border:2px solid rgba(227,188,94,.65);
+    box-shadow:0 26px 64px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,233,168,.35);
+    touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer;
+    transition:box-shadow .3s;
+  }
+  .board-wrap.turn-ben{
+    box-shadow:0 26px 64px rgba(0,0,0,.8), 0 0 0 2px rgba(255,233,168,.8),
+      0 22px 50px -8px rgba(240,205,114,.65), inset 0 -14px 34px -12px rgba(255,220,140,.55);
+  }
+  .board-wrap.turn-heidi{
+    box-shadow:0 26px 64px rgba(0,0,0,.8), 0 0 0 2px rgba(255,150,170,.65),
+      0 -22px 50px -8px rgba(193,39,71,.6), inset 0 14px 34px -12px rgba(216,74,99,.55);
+  }
+  .board-svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .light-pool{
+    position:absolute; inset:0; z-index:3; pointer-events:none;
+    background:radial-gradient(70% 52% at 50% 40%, rgba(255,222,150,.16), rgba(0,0,0,0) 65%);
+  }
+  .layer{ position:absolute; inset:0; pointer-events:none; }
+  #checkerLayer{ z-index:10; } #markerLayer{ z-index:20; } #numLayer{ z-index:6; }
+
+  .checker{
+    position:absolute; width:5.95%; aspect-ratio:1; border-radius:50%;
+    transform:translate(-50%,-50%);
+    display:flex; align-items:center; justify-content:center;
+    font-size:3.1cqw; line-height:1; pointer-events:none;
+    box-shadow:0 5px 9px rgba(0,0,0,.6), 0 2px 3px rgba(0,0,0,.5),
+      inset 0 -4px 7px rgba(0,0,0,.38), inset 0 4px 6px rgba(255,255,255,.38);
+  }
+  .checker::before{
+    content:""; position:absolute; inset:11%; border-radius:50%;
+    border:.32cqw solid rgba(0,0,0,.16);
+    box-shadow:inset 0 2px 4px rgba(0,0,0,.28), 0 1px 1px rgba(255,255,255,.35);
+  }
+  .checker::after{
+    content:""; position:absolute; left:16%; top:9%; width:46%; height:30%; border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(255,255,255,.85), rgba(255,255,255,0) 70%);
+    transform:rotate(-24deg); pointer-events:none;
+  }
+  .checker.cream{
+    background:radial-gradient(circle at 34% 27%, #ffffff 0%, #fff3cf 40%, #f0d48e 74%, #b9822e 100%);
+    border:.34cqw solid #7c5514; color:#7c1027;
+    text-shadow:0 1px 0 rgba(255,255,255,.85), 0 -1px 1px rgba(124,85,20,.55);
+  }
+  .checker.burg{
+    background:radial-gradient(circle at 34% 27%, #ff7d95 0%, #d42447 40%, #8e1229 76%, #42060f 100%);
+    border:.34cqw solid #f0cd72; color:#ffeec0;
+    text-shadow:0 1px 2px rgba(0,0,0,.75), 0 -1px 1px rgba(255,190,200,.5);
+  }
+  .checker.small{ width:5.2%; font-size:2.6cqw; }
+  .checker.hand-top{ cursor:pointer; }
+  .checker.lifted{
+    transform:translate(-50%,-58%) scale(1.1); z-index:32 !important;
+    box-shadow:0 16px 24px rgba(0,0,0,.65), 0 0 0 .4cqw rgba(255,233,168,.9), 0 0 26px rgba(255,233,168,.8),
+      inset 0 -4px 7px rgba(0,0,0,.38), inset 0 4px 6px rgba(255,255,255,.38);
+  }
+  .checker.drag-ghost{ z-index:60; transform:translate(-50%,-88%) scale(1.12);
+    box-shadow:0 22px 30px rgba(0,0,0,.7), 0 0 0 .4cqw rgba(255,233,168,.9), 0 0 30px rgba(255,233,168,.85),
+      inset 0 -4px 7px rgba(0,0,0,.38), inset 0 4px 6px rgba(255,255,255,.38); }
+  .count-badge{
+    position:absolute; top:-12%; right:-12%; min-width:1.55em; height:1.55em; padding:0 .3em; z-index:2;
+    background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405;
+    border:1.5px solid #7c5c1c; border-radius:999px;
+    font-family:"Jost",sans-serif; font-size:1.55cqw; font-weight:700; line-height:1.5em; text-align:center;
+    box-shadow:0 3px 7px rgba(0,0,0,.55);
+  }
+
+  .ring{
+    position:absolute; width:6.7%; aspect-ratio:1; border-radius:50%;
+    transform:translate(-50%,-50%); pointer-events:none;
+  }
+  .ring.src{
+    border:.42cqw solid rgba(255,233,168,.95);
+    box-shadow:0 0 18px rgba(255,220,130,.85), inset 0 0 14px rgba(255,220,130,.4);
+    animation:srcPulse 1s ease-in-out infinite;
+  }
+  .ring.src.faint{ opacity:.4; animation:none; }
+  @keyframes srcPulse{
+    0%,100%{ transform:translate(-50%,-50%) scale(1); opacity:1; }
+    50%{ transform:translate(-50%,-50%) scale(1.12); opacity:.75; }
+  }
+  .ring.dest{
+    border:.42cqw solid #fff3c4; background:rgba(255,233,168,.20);
+    box-shadow:0 0 0 .3cqw rgba(61,36,5,.55), 0 0 22px rgba(255,220,130,.9);
+    animation:srcPulse .8s ease-in-out infinite;
+  }
+  .ring.dest.combined{ border-style:double; border-width:.65cqw; background:rgba(255,233,168,.30); }
+  .ring.dest .die-tag{
+    position:absolute; top:-30%; left:50%; transform:translateX(-50%);
+    background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405;
+    font-family:"Jost",sans-serif; font-weight:700; font-size:1.7cqw; line-height:1;
+    padding:.22em .5em; border-radius:999px; border:1.5px solid #7c5c1c;
+    box-shadow:0 3px 8px rgba(0,0,0,.55); white-space:nowrap;
+  }
+  .ring.lastmove{
+    border:.38cqw dashed rgba(255,233,168,.95);
+    box-shadow:0 0 16px rgba(255,220,130,.7);
+    animation:lastFade 2.6s ease-out forwards;
+  }
+  @keyframes lastFade{ 0%{ opacity:1; } 100%{ opacity:.38; } }
+  .ring.hintmark{ border-color:#9be8ff !important; box-shadow:0 0 22px rgba(120,220,255,.95) !important; }
+  .burst{
+    position:absolute; width:7.1%; aspect-ratio:1; border-radius:50%; z-index:34;
+    transform:translate(-50%,-50%); pointer-events:none;
+    border:.5cqw solid rgba(255,240,190,.95);
+    animation:burst .45s ease-out forwards;
+  }
+  @keyframes burst{
+    from{ transform:translate(-50%,-50%) scale(.7); opacity:1; }
+    to{ transform:translate(-50%,-50%) scale(1.9); opacity:0; }
+  }
+  .point-num{
+    position:absolute; transform:translate(-50%,-50%); pointer-events:none;
+    font-size:1.5cqw; font-weight:600; color:rgba(255,233,168,.85);
+    text-shadow:0 1px 3px rgba(0,0,0,.9);
+  }
+
+  /* ---------- dice ---------- */
+  .dice-tray{
+    position:absolute; left:70.5%; top:68%; transform:translate(-50%,-50%); z-index:30;
+    display:flex; align-items:center; gap:1.6cqw; pointer-events:none;
+    transition:top .45s cubic-bezier(.3,.8,.35,1);
+  }
+  .dice-tray.heidi-side{ top:32%; }
+  .die{
+    width:7.6cqw; aspect-ratio:1; border-radius:18%;
+    background:linear-gradient(150deg,#ffffff 0%, #fff8e2 52%, #ecd096 100%);
+    border:.3cqw solid #a87c2e;
+    box-shadow:0 14px 22px rgba(0,0,0,.7), inset 0 -6px 10px rgba(150,105,35,.45),
+      inset 0 5px 8px rgba(255,255,255,1), inset -5px 0 9px rgba(150,105,35,.28), inset 5px 0 9px rgba(255,255,255,.75);
+    display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+    padding:10%; transition:opacity .3s, filter .3s, transform .3s;
+  }
+  .die .pip{ border-radius:50%; place-self:center; width:97%; aspect-ratio:1; visibility:hidden;
+    background:radial-gradient(circle at 38% 30%, #55555f, #050508 74%);
+    box-shadow:inset 0 3px 5px rgba(0,0,0,.95), inset 0 -1px 2px rgba(255,255,255,.35), 0 1px 1px rgba(255,255,255,.75); }
+  .die .pip.on{ visibility:visible; }
+  .die{ position:relative; }
+  .die.blank::after{
+    content:"♛"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:3.4cqw; color:#a12438; opacity:.85;
+  }
+  .die.used{ opacity:.34; filter:grayscale(.6); transform:scale(.84) rotate(-6deg); }
+  .die.idle{ opacity:.92; }
+  .dice-tray.roll-ready .die{ animation:dicePulse 1.05s ease-in-out infinite; }
+  .dice-tray.roll-ready .die:last-child{ animation-delay:.14s; }
+  @keyframes dicePulse{
+    0%,100%{ transform:scale(1) rotate(-2deg); box-shadow:0 12px 20px rgba(0,0,0,.65), 0 0 0 rgba(255,233,168,0); }
+    50%{ transform:scale(1.1) rotate(2deg); box-shadow:0 16px 26px rgba(0,0,0,.65), 0 0 30px rgba(255,233,168,.95); }
+  }
+  .dice-tray.tumbling .die{ animation:tumble .13s linear infinite alternate; }
+  .dice-tray.tumbling .die:last-child{ animation-delay:.06s; }
+  @keyframes tumble{
+    from{ transform:translate(-4px,2px) rotate(-13deg) scale(.94); }
+    to{ transform:translate(4px,-6px) rotate(14deg) scale(1.05); }
+  }
+  .dice-tray.swapping .die{ animation:swapPop .32s ease-out; }
+  @keyframes swapPop{ 0%{ transform:translateY(0) scale(1);} 45%{ transform:translateY(-14%) scale(1.12);} 100%{ transform:translateY(0) scale(1);} }
+  .dice-note{
+    position:absolute; left:50%; top:calc(100% + .7cqw); transform:translateX(-50%);
+    font-size:1.55cqw; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+    color:#ffe9a8; text-shadow:0 2px 6px rgba(0,0,0,.9); white-space:nowrap;
+    background:rgba(20,10,4,.62); padding:.18em .7em; border-radius:999px;
+    border:1px solid rgba(255,233,168,.5);
+  }
+  .moves-badge{
+    position:absolute; top:-16%; right:-9%; z-index:2;
+    background:linear-gradient(180deg,#d84a63,#7c1626); color:#fff1d6;
+    border:1.5px solid var(--gold-hi); border-radius:999px;
+    font-size:1.6cqw; font-weight:700; line-height:1; padding:.3em .55em;
+    box-shadow:0 4px 10px rgba(0,0,0,.6);
+  }
+  .dice-wrap{ position:relative; }
+
+  .bearoff-btn{
+    position:absolute; right:1.4%; bottom:8%; z-index:35;
+    background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405;
+    border:2px solid #fffbe8; border-radius:999px; cursor:pointer;
+    font-family:"Cinzel",serif; font-weight:800; letter-spacing:.06em;
+    font-size:2cqw; padding:.5em 1em; min-height:42px;
+    box-shadow:0 10px 24px rgba(0,0,0,.65), 0 0 24px rgba(255,233,168,.7);
+    animation:bearPulse 1s ease-in-out infinite;
+  }
+  @keyframes bearPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.07); } }
+  .win-overlay{
+    position:absolute; inset:0; z-index:50; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(80% 80% at 50% 45%, rgba(20,8,4,.40), rgba(10,4,2,.84));
+  }
+  .win-card{
+    text-align:center; padding:26px 40px; border-radius:20px; max-width:86%; position:relative; z-index:2;
+    background:linear-gradient(165deg, rgba(56,32,18,.97), rgba(24,12,7,.97));
+    border:2px solid var(--gold); box-shadow:0 24px 60px rgba(0,0,0,.85), 0 0 40px rgba(227,188,94,.35);
+  }
+  .win-card .crown-big{ font-size:44px; color:var(--gold-hi); line-height:1; text-shadow:0 4px 14px rgba(0,0,0,.7); }
+  .win-card h2{ margin:6px 0 4px; font-family:"Cinzel",serif; font-size:clamp(27px,3.4vw,42px); letter-spacing:.06em; color:#fff6e0; }
+  .win-card p{ margin:0 0 18px; color:#e8d5a8; font-size:16.5px; }
+  .confetti{ position:absolute; top:-4%; width:9px; height:15px; border-radius:2px; z-index:1;
+    animation:confFall linear forwards; opacity:.95; }
+  @keyframes confFall{
+    to{ transform:translateY(78vh) rotate(680deg); opacity:.7; }
+  }
+
+  /* ---------- named-double picker ---------- */
+  .picker-overlay{
+    position:absolute; inset:0; z-index:48; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(80% 80% at 50% 45%, rgba(20,8,4,.38), rgba(10,4,2,.78));
+  }
+  .picker-card{
+    text-align:center; padding:14px 18px 16px; border-radius:20px; max-width:94%; max-height:96%; overflow-y:auto;
+    background:linear-gradient(165deg, rgba(56,32,18,.97), rgba(24,12,7,.97));
+    border:2px solid var(--gold-hi);
+    box-shadow:0 24px 60px rgba(0,0,0,.85), 0 0 44px rgba(255,233,168,.5);
+  }
+  .picker-card .crown-big{ font-size:34px; color:var(--gold-hi); line-height:1; }
+  .picker-card h2{ margin:4px 0 2px; font-family:"Cinzel",serif; font-size:clamp(22px,3vw,34px); letter-spacing:.06em; color:#fff6e0; }
+  .picker-card p{ margin:0 0 12px; color:#e8d5a8; font-size:14.5px; }
+  .picker-grid{ display:grid; grid-template-columns:repeat(3,auto); gap:9px; justify-content:center; }
+  .pick-btn{
+    display:flex; gap:5px; align-items:center; cursor:pointer; padding:8px 9px;
+    background:linear-gradient(180deg, rgba(64,38,20,.97), rgba(30,17,9,.97));
+    border:2px solid rgba(227,188,94,.85); border-radius:16px;
+    box-shadow:0 10px 24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,233,168,.25);
+    transition:transform .08s, box-shadow .15s;
+  }
+  .pick-btn:hover{ box-shadow:0 12px 28px rgba(0,0,0,.65), 0 0 26px rgba(255,233,168,.75); }
+  .pick-btn:active{ transform:translateY(1px) scale(.97); }
+  .pick-btn .die{ width:clamp(29px,8.2cqw,44px); }
+  .rules-list{ margin:8px 0 4px; padding-left:20px; color:#f3e2b8; font-size:15px; line-height:1.5; }
+  .rules-list li{ margin-bottom:9px; }
+  .rules-list b{ color:var(--gold-hi); }
+
+  /* ---------- status + controls ---------- */
+  .status-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin:6px auto 0; min-height:24px;
+    width:min(100%, calc((100dvh - var(--chrome)) * 1.42));
+  }
+  .status-text{ font-size:14.5px; line-height:1.3; color:#f3e2b8; }
+  /* while move chips show, the rolled readout duplicates banner+dice+chips;
+     hiding it keeps the longest status on one line (no stack growth) */
+  .status-row:has(.move-chips:not(.hidden)) .rolled-text{ display:none; }
+  .status-text b{ color:var(--gold-hi); }
+  .move-chips{ display:flex; gap:6px; align-items:center; flex:0 0 auto; }
+  .move-chips .lbl{ font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--cream-dim); }
+  .chip-die{
+    width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(160deg,#fffdf4,#e8d5a8); color:#2c1a08; font-weight:700; font-size:16px;
+    border:1.5px solid var(--gold-dim); box-shadow:0 3px 8px rgba(0,0,0,.5);
+  }
+  .controls{
+    display:flex; align-items:center; gap:9px; margin:5px auto 0; flex-wrap:wrap;
+    width:min(100%, calc((100dvh - var(--chrome)) * 1.42));
+    transition:opacity .25s, filter .25s;
+  }
+  .controls.dimmed{ opacity:.42; filter:grayscale(.5); }
+  .controls .spacer{ flex:1; }
+  .ctl-btn{
+    display:inline-flex; align-items:center; gap:.45em; cursor:pointer;
+    background:linear-gradient(180deg, rgba(64,38,20,.97), rgba(30,17,9,.97));
+    color:var(--gold-hi); border:1.5px solid rgba(227,188,94,.8); border-radius:999px;
+    font-family:"Cinzel",serif; font-weight:700; letter-spacing:.05em; font-size:14px;
+    padding:0 15px; height:48px; white-space:nowrap; box-shadow:0 7px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,233,168,.22);
+    transition:transform .07s, opacity .2s;
+  }
+  .ctl-btn:active{ transform:translateY(1px) scale(.985); }
+  .ctl-btn:disabled{ opacity:.34; cursor:default; }
+  .roll-btn{
+    display:inline-flex; align-items:center; gap:.5em; cursor:pointer;
+    background:linear-gradient(180deg,#fff0bc 0%, #f0cd72 48%, #c79a3a 100%);
+    color:#3d2405; border:2px solid #fffbe8; border-radius:999px;
+    font-family:"Cinzel",serif; font-weight:800; letter-spacing:.06em; font-size:18px;
+    padding:0 28px; height:56px; white-space:nowrap;
+    box-shadow:0 12px 28px rgba(0,0,0,.65), inset 0 1px 0 #ffffff;
+    transition:transform .07s, opacity .2s, filter .2s;
+  }
+  .roll-btn:active{ transform:translateY(1px) scale(.985); }
+  .roll-btn.ready{ animation:rollGlow 1.15s ease-in-out infinite; }
+  @keyframes rollGlow{
+    0%,100%{ box-shadow:0 12px 28px rgba(0,0,0,.65), 0 0 10px rgba(255,233,168,.35); filter:brightness(1); }
+    50%{ box-shadow:0 12px 28px rgba(0,0,0,.65), 0 0 42px rgba(255,233,168,1); filter:brightness(1.08); }
+  }
+  .roll-btn:disabled{ opacity:.4; filter:grayscale(.55); cursor:default; animation:none; }
+  .gold-btn{
+    background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405; border:1.5px solid #fffbe8;
+    font-family:"Cinzel",serif; font-weight:800; letter-spacing:.07em; font-size:16px;
+    border-radius:999px; padding:12px 30px; cursor:pointer; min-height:46px;
+    box-shadow:0 8px 22px rgba(0,0,0,.55);
+  }
+  .gold-btn:active{ transform:translateY(1px); }
+
+  /* ---------- chat ---------- */
+  .chat{
+    display:flex; flex-direction:column; border-radius:18px; overflow:hidden;
+    height:calc(100dvh - 96px); max-height:calc(100dvh - 96px); min-height:420px;
+    background:linear-gradient(175deg, rgba(42,24,14,.96), rgba(18,10,6,.97));
+    border:1.5px solid rgba(227,188,94,.6);
+    box-shadow:0 24px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,233,168,.16);
+  }
+  .chat-head{ padding:12px 16px 9px; border-bottom:1px solid rgba(227,188,94,.32); background:rgba(0,0,0,.24); }
+  .chat-head h2{ margin:0; padding-right:118px; font-family:"Cinzel",serif; font-weight:800; letter-spacing:.06em; font-size:15px; line-height:1.25; color:var(--gold-hi); }
+  .chat-head .sub{ padding-right:112px; margin-top:3px; font-size:12.5px; color:var(--cream-dim); display:flex; align-items:center; gap:7px; }
+  .chat-head .sub .dot{ width:9px; height:9px; border-radius:50%; background:#57c96b; box-shadow:0 0 8px rgba(87,201,107,.85); flex:0 0 auto; }
+  .roll-hist{ margin-top:7px; font-size:12px; color:#cbb489; letter-spacing:.02em; min-height:16px; }
+  .roll-hist b{ color:var(--gold-hi); font-weight:600; }
+  .msgs{ flex:1 1 auto; overflow-y:auto; padding:13px 13px 8px; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .msg{ display:flex; gap:8px; align-items:flex-end; max-width:94%; }
+  .msg.me{ align-self:flex-end; flex-direction:row-reverse; }
+  .msg .mav{
+    width:29px; height:29px; border-radius:50%; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    font-family:"Cinzel",serif; font-weight:800; font-size:14px; border:1.5px solid var(--gold);
+  }
+  .msg .mav.heidi{ background:radial-gradient(circle at 35% 28%, #d84a63, #7c1626 75%); color:var(--cream); }
+  .msg .mav.ben{ background:radial-gradient(circle at 35% 28%, #fffdf4, #e0c88f 75%); color:#5d0f1d; }
+  .bubble{ padding:9px 13px; border-radius:16px; font-size:15px; line-height:1.35; box-shadow:0 4px 12px rgba(0,0,0,.45); }
+  .msg.heidi .bubble{ background:#33200f; color:#fbeed2; border:1px solid rgba(227,188,94,.3); border-bottom-left-radius:5px; }
+  .msg.me .bubble{ background:linear-gradient(160deg, var(--burg-hi), #5d0f1d); color:#fff6e0; border:1px solid rgba(255,233,168,.4); border-bottom-right-radius:5px; }
+  .msg .mtime{ font-size:11px; color:#a98f63; flex:0 0 auto; padding-bottom:3px; }
+  .typing .bubble{ display:flex; gap:5px; padding:13px 15px; }
+  .typing .tdot{ width:7px; height:7px; border-radius:50%; background:var(--cream-dim); animation:tblink 1s infinite; }
+  .typing .tdot:nth-child(2){ animation-delay:.18s; } .typing .tdot:nth-child(3){ animation-delay:.36s; }
+  @keyframes tblink{ 0%,100%{ opacity:.25; } 50%{ opacity:1; transform:translateY(-3px);} }
+  .quick{ display:flex; flex-wrap:wrap; gap:6px; padding:7px 13px 3px; }
+  .quick button{
+    background:rgba(227,188,94,.1); color:#f3e2b8; border:1px solid rgba(227,188,94,.45);
+    border-radius:999px; padding:6px 12px; font-family:"Jost",sans-serif; font-size:13px;
+    cursor:pointer; min-height:33px;
+  }
+  .quick button:active{ background:rgba(227,188,94,.3); }
+  .chat-form{ display:flex; gap:8px; padding:10px 13px 13px; }
+  .chat-form input{
+    flex:1; min-width:0; height:47px; border-radius:13px; padding:0 14px;
+    background:rgba(0,0,0,.45); border:1px solid rgba(227,188,94,.5);
+    color:#fff6e0; font-family:"Jost",sans-serif; font-size:15.5px; outline:none;
+  }
+  .chat-form input:focus{ border-color:var(--gold-hi); }
+  .chat-form input::placeholder{ color:#9d8663; }
+  .send-btn{
+    width:52px; height:47px; border-radius:13px; cursor:pointer; flex:0 0 auto;
+    background:linear-gradient(180deg,#fff0bc,#c79a3a); border:1px solid #fffbe8;
+    color:#3d2405; font-size:19px; box-shadow:0 6px 16px rgba(0,0,0,.5);
+  }
+
+  /* ---------- modal ---------- */
+  .modal-back{
+    position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+    background:rgba(6,3,1,.7); backdrop-filter:blur(3px); padding:18px;
+  }
+  .modal{
+    width:min(440px,100%); max-height:92dvh; overflow-y:auto; border-radius:20px; padding:23px 25px 19px;
+    background:linear-gradient(165deg,#38220f,#1b0f08);
+    border:1.5px solid var(--gold); box-shadow:0 30px 70px rgba(0,0,0,.85);
+  }
+  .modal h2{ margin:0 0 4px; font-family:"Cinzel",serif; letter-spacing:.08em; color:var(--gold-hi); font-size:22px; }
+  .modal p{ color:#e8d5a8; font-size:15px; line-height:1.45; }
+  .set-row{ display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid rgba(227,188,94,.22); }
+  .set-row .lab{ font-size:16px; color:#fff6e0; }
+  .set-row .lab small{ display:block; color:#cbb489; font-size:12.5px; margin-top:2px; }
+  .switch{
+    width:56px; height:32px; border-radius:999px; flex:0 0 auto; cursor:pointer; position:relative;
+    background:rgba(0,0,0,.5); border:1.5px solid rgba(227,188,94,.55); transition:background .25s;
+  }
+  .switch::after{
+    content:""; position:absolute; top:3px; left:4px; width:23px; height:23px; border-radius:50%;
+    background:linear-gradient(160deg,#fffdf4,#d9bc7c); transition:left .25s; box-shadow:0 2px 6px rgba(0,0,0,.5);
+  }
+  .switch[aria-checked="true"]{ background:var(--burg); }
+  .switch[aria-checked="true"]::after{ left:26px; }
+  .seg{ display:flex; border:1.5px solid rgba(227,188,94,.55); border-radius:999px; overflow:hidden; flex:0 1 auto; max-width:100%; }
+  .seg button{ background:transparent; color:var(--cream-dim); border:none; cursor:pointer; font-family:"Jost",sans-serif; font-size:13.5px; padding:9px 14px; min-height:36px; }
+  .seg button.on{ background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405; font-weight:600; }
+  .modal-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:19px; flex-wrap:wrap; }
+  .hidden{ display:none !important; }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1020px){
+    .stage{ grid-template-columns:minmax(0,1fr); }
+    .turn-banner,.board-wrap,.status-row,.controls{ width:100%; }
+    .chat{ height:auto; max-height:none; min-height:0; }
+    .msgs{ flex:none; height:205px; }
+  }
+  @media (max-width: 640px){
+    .wrap{ padding:7px 7px 10px; }
+    .topbar{ flex-wrap:wrap; gap:7px; }
+    .titlebox{ order:-1; flex:1 1 100%; }
+    .tagline{ display:none; }
+    .titlebox h1{ font-size:21px; }
+    .player-card{ min-width:0; flex:1 1 0; padding:5px 10px 5px 6px; gap:8px; }
+    .player-card.right{ padding:5px 6px 5px 10px; }
+    .avatar{ width:36px; height:36px; font-size:17px; }
+    .pc-name{ font-size:15.5px; } .pc-sub{ font-size:11px; white-space:normal; line-height:1.3; }
+    .turn-banner{ font-size:clamp(15px,4.85vw,21px); border-radius:12px; gap:.32em; letter-spacing:.045em; }
+    .ctl-btn{ height:43px; padding:0 14px; font-size:13.5px; }
+    .roll-btn{ height:50px; padding:0 24px; font-size:17px; }
+    .controls{ gap:7px; }
+    .status-text{ font-size:14px; }
+    .msgs{ height:185px; }
+  }
+  @media (max-height: 540px) and (min-width: 700px){
+    .tagline{ display:none; }
+    .titlebox h1{ font-size:22px; }
+    .avatar{ width:34px; height:34px; font-size:16px; }
+    .player-card{ padding-top:4px; padding-bottom:4px; }
+    .stage{ grid-template-columns:minmax(0,1fr) 262px; margin-top:6px; }
+    .turn-banner,.board-wrap,.status-row,.controls,.acey-steps{ width:min(100%, calc((100dvh - 180px) * 1.42)); }
+    .turn-banner{ font-size:20px; }
+    .board-wrap{ margin-top:6px; }
+    .ctl-btn{ height:39px; font-size:13.5px; padding:0 14px; }
+    .roll-btn{ height:45px; font-size:16px; padding:0 24px; }
+    .status-row{ min-height:21px; margin-top:5px; }
+    .status-text{ font-size:13.5px; }
+    .chat{ height:calc(100dvh - 70px); max-height:calc(100dvh - 70px); min-height:0; }
+    .chat-head{ padding:8px 13px 6px; } .chat-head h2{ font-size:13.5px; }
+    .quick{ display:none; }
+  }
+  /* acey sequence progress */
+  .acey-steps{ display:none; gap:4px; justify-content:center; flex-wrap:wrap; margin:6px auto 0;
+    width:min(100%, calc((100dvh - var(--chrome)) * 1.42)); }
+  .acey-steps.show{ display:flex; }
+  .acey-steps span{ font-size:11px; line-height:1.25; font-weight:700; letter-spacing:.08em; padding:4px 10px; border-radius:999px;
+    border:1px solid rgba(227,188,94,.45); color:#cbb489; background:rgba(0,0,0,.35); text-transform:uppercase; }
+  .acey-steps span.on{ background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405; border-color:#fffbe8;
+    box-shadow:0 0 16px rgba(255,233,168,.7); }
+  .acey-steps span.done{ color:var(--gold-hi); border-color:var(--gold-hi); }
+  .rolled-text{ font-family:"Cinzel",serif; font-weight:800; letter-spacing:.1em; color:var(--gold-hi);
+    font-size:14px; white-space:nowrap; text-shadow:0 2px 6px rgba(0,0,0,.8); }
+  .chip-die.used{ opacity:.32; filter:grayscale(.7); }
+  .chip-die.live{ box-shadow:0 0 12px rgba(255,233,168,.85), 0 3px 8px rgba(0,0,0,.5); border-color:#fffbe8; }
+  /* checker themes */
+  body[data-theme="walnut"] .checker.cream{ background:radial-gradient(circle at 34% 27%, #ffffff 0%, #fdf6ec 42%, #e8dcc8 74%, #b8a888 100%); border-color:#8a7a5c; color:#4a2c14; }
+  body[data-theme="walnut"] .checker.burg{ background:radial-gradient(circle at 34% 27%, #a06838 0%, #6b3f1c 42%, #3d2110 76%, #1c0e05 100%); border-color:#e8dcc8; color:#fdf6ec; }
+  body[data-theme="midnight"] .checker.cream{ background:radial-gradient(circle at 34% 27%, #ffffff 0%, #eef1f6 42%, #c3cad6 74%, #7e8aa0 100%); border-color:#5c6a82; color:#16264d; }
+  body[data-theme="midnight"] .checker.burg{ background:radial-gradient(circle at 34% 27%, #4a6fc4 0%, #24448c 42%, #122452 76%, #060f2a 100%); border-color:#d6deee; color:#eef1f6; }
+  body[data-theme="walnut"] .avatar.ben{ background:radial-gradient(circle at 35% 28%, #ffffff, #e8dcc8 70%, #b8a888); color:#4a2c14; }
+  body[data-theme="walnut"] .avatar.heidi{ background:radial-gradient(circle at 35% 28%, #a06838, #4a2c14 72%, #1c0e05); color:#fdf6ec; }
+  body[data-theme="midnight"] .avatar.ben{ background:radial-gradient(circle at 35% 28%, #ffffff, #c3cad6 70%, #7e8aa0); color:#16264d; }
+  body[data-theme="midnight"] .avatar.heidi{ background:radial-gradient(circle at 35% 28%, #4a6fc4, #16264d 72%, #060f2a); color:#eef1f6; }
+  /* chat extras */
+  .chat-head{ position:relative; }
+  .chat-tools{ position:absolute; top:9px; right:11px; display:flex; gap:6px; }
+  .chat-tools button{ width:34px; height:34px; border-radius:50%; cursor:pointer; font-size:15px;
+    background:rgba(227,188,94,.12); color:var(--gold-hi); border:1px solid rgba(227,188,94,.5); }
+  .chat.collapsed .msgs,.chat.collapsed .quick,.chat.collapsed .chat-form,
+  .chat.collapsed .starters,.chat.collapsed .reactions,.chat.collapsed .sender-row{ display:none; }
+  .msg.system{ align-self:center; max-width:96%; }
+  .msg.system .bubble{ background:rgba(227,188,94,.14); border:1px solid rgba(227,188,94,.55);
+    color:var(--gold-hi); font-size:13.5px; text-align:center; border-radius:999px; padding:6px 14px; }
+  .bubble{ position:relative; }
+  .bubble .reaction{ position:absolute; right:-7px; bottom:-11px; font-size:14px; background:#2c1a0c;
+    border:1px solid rgba(227,188,94,.6); border-radius:999px; padding:1px 5px; }
+  .starters{ margin:9px 13px 0; padding:10px 13px; border-radius:14px; position:relative;
+    background:linear-gradient(160deg, rgba(142,24,48,.4), rgba(30,17,9,.6)); border:1px solid rgba(255,179,192,.45); }
+  .starters .st-label{ font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:#ffb3c0; font-weight:700; }
+  .starters .st-text{ font-size:15.5px; color:#fff6e0; margin:3px 0 8px; line-height:1.35; }
+  .starters .st-btns{ display:flex; gap:7px; }
+  .starters .st-btns button{ background:rgba(227,188,94,.14); color:#f3e2b8; border:1px solid rgba(227,188,94,.55);
+    border-radius:999px; padding:6px 13px; font-family:"Jost",sans-serif; font-size:13px; cursor:pointer; min-height:32px; }
+  .starters .st-dismiss{ position:absolute; top:6px; right:8px; background:none; border:none; color:#cbb489;
+    font-size:16px; cursor:pointer; width:30px; height:30px; }
+  .reactions{ display:flex; gap:5px; padding:7px 13px 0; align-items:center; }
+  .reactions .r-label{ font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--cream-dim); margin-right:2px; }
+  .reactions button{ background:rgba(0,0,0,.35); border:1px solid rgba(227,188,94,.4); border-radius:999px;
+    font-size:16px; padding:4px 9px; cursor:pointer; min-height:33px; }
+  .sender-row{ display:none; align-items:center; gap:8px; padding:8px 13px 0; font-size:12.5px; color:var(--cream-dim); }
+  .sender-row.show{ display:flex; }
+  .name-input{ width:118px; height:38px; border-radius:10px; padding:0 11px; background:rgba(0,0,0,.45);
+    border:1px solid rgba(227,188,94,.5); color:#fff6e0; font-family:"Jost",sans-serif; font-size:15px; outline:none; }
+  .phase-note{ font-size:12.5px; color:#cbb489; border:1px dashed rgba(227,188,94,.45); border-radius:12px;
+    padding:9px 12px; margin-top:14px; line-height:1.45; }
+  .seg.wrap-seg{ flex-wrap:wrap; border-radius:16px; }
+  @media (max-width: 1020px){ .acey-steps{ width:100%; } }
+  /* compact named-double picker: full card (title + 6 doubles) fits inside
+     the board on phones without scrolling; desktop sizing above untouched.
+     Portrait 390x844: board 376x265, card ~299x231 (max-height 254).
+     Landscape 844x390: board 298x210, card ~246x172-186 (max-height 202). */
+  @media (max-width: 640px){
+    .picker-card{ padding:10px 12px 11px; border-radius:16px; }
+    .picker-card .crown-big{ font-size:20px; }
+    .picker-card h2{ margin:2px 0 1px; font-size:20px; line-height:1.1; }
+    .picker-card p{ margin:0 0 8px; font-size:12.5px; line-height:1.3; }
+    .picker-grid{ gap:8px; }
+    .pick-btn{ gap:5px; padding:7px 8px; border-radius:13px; }
+    .pick-btn .die{ width:min(30px,8cqw); }
+  }
+  @media (max-height: 540px) and (min-width: 700px){
+    .picker-card{ padding:7px 9px 8px; border-radius:14px; }
+    .picker-card .crown-big{ display:none; }
+    .picker-card h2{ margin:0 0 1px; font-size:17px; line-height:1.1; }
+    .picker-card p{ margin:0 0 6px; font-size:11px; line-height:1.25; }
+    .picker-grid{ gap:6px; }
+    .pick-btn{ gap:4px; padding:6px 7px; border-radius:12px; }
+    .pick-btn .die{ width:min(24px,8.06cqw); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ring.src,.ring.dest,.dice-tray.roll-ready .die,.roll-btn.ready,.bearoff-btn{ animation:none; }
+    .turn-banner.sweep::after{ animation:none; }
+  }
+
+/* Chat-first layout: messages own the space; optional extras fold away. */
+.chat .msgs{flex:1 1 auto;min-height:180px;overflow-y:auto;scrollbar-width:thin}
+.chat .starters,.chat .quick,.chat .reactions{flex:0 0 auto}
+.chat .starters.hidden,.chat .quick.hidden,.chat .reactions.hidden{display:none!important}
+.chat .chat-form{flex:0 0 auto;margin-top:auto}
+.chat .chat-extras-toggle{flex:0 0 auto;display:block;margin:6px 12px 2px;padding:9px 12px;
+ border-radius:10px;background:rgba(227,188,94,.13);border:1px solid rgba(227,188,94,.55);
+ color:#ffe9a8;font:700 13px "Jost",sans-serif;cursor:pointer;text-align:center}
+.chat .roll-hist{max-height:38px;overflow:auto}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="player-card active" id="cardBen">
+      <div class="avatar ben">B<span class="dot"></span></div>
+      <div>
+        <div class="pc-name" id="nameBen">Ben · You</div>
+        <div class="pc-sub" id="subBen">Pips <b>375</b> · Reserve <b>15</b> · Off <b>0</b> · Games <b>0</b></div>
+      </div>
+    </div>
+    <div class="titlebox">
+      <h1>ACEY-DEUCEY<span class="ver">3.0</span></h1>
+      <div class="tagline">Play · Connect · Maybe More…</div>
+    </div>
+    <div class="player-card right inactive" id="cardHeidi">
+      <div class="avatar heidi">H<span class="dot"></span></div>
+      <div>
+        <div class="pc-name" id="nameHeidi">Heidi</div>
+        <div class="pc-sub" id="subHeidi">Pips <b>375</b> · Reserve <b>15</b> · Off <b>0</b> · Games <b>0</b></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="board-col">
+      <div class="turn-banner" id="turnBanner" role="status" aria-live="polite">
+        <span class="tb-icon" id="bannerIcon">🎲</span><span id="bannerText">OPENING ROLL — TAP TO ROLL</span>
+      </div>
+
+      <div class="acey-steps" id="aceySteps" aria-label="Acey-deucey sequence">
+        <span data-step="0">Acey Deucey</span><span data-step="1">Play 1 &amp; 2</span><span data-step="2">Choose Doubles</span><span data-step="3">Play Four Moves</span><span data-step="4">Bonus Roll</span>
+      </div>
+
+      <div class="board-wrap turn-ben" id="boardWrap" role="application"
+           aria-label="Acey-deucey board. The board begins with all 30 checkers in classic starting positions, tap a glowing checker to move it, drag to choose a destination, tap the dice to swap their order.">
+        <svg class="board-svg" id="boardSvg" viewBox="0 0 1420 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="light-pool"></div>
+        <div class="layer" id="numLayer"></div>
+        <div class="layer" id="checkerLayer"></div>
+        <div class="layer" id="markerLayer"></div>
+        <div class="dice-tray roll-ready" id="diceTray" aria-label="Dice">
+          <div class="dice-wrap"><div class="die idle" id="dieA"></div></div>
+          <div class="dice-wrap"><div class="die idle" id="dieB"></div><div class="moves-badge hidden" id="movesBadge"></div></div>
+          <div class="dice-note hidden" id="diceNote">Tap dice to swap</div>
+        </div>
+        <button class="bearoff-btn hidden" id="bearOffBtn" type="button">Bear Off →</button>
+        <div class="picker-overlay hidden" id="pickerOverlay">
+          <div class="picker-card" role="dialog" aria-modal="true" aria-label="Name your double">
+            <div class="crown-big">♛</div>
+            <h2 id="pickerTitle">ACEY-DEUCEY!</h2>
+            <p id="pickerSub">The 1 and 2 are resolved — now <b>choose any doubles</b> and play four moves, then roll again.</p>
+            <div class="picker-grid" id="pickerGrid"></div>
+          </div>
+        </div>
+        <div class="win-overlay hidden" id="winOverlay">
+          <div class="win-card">
+            <div class="crown-big">♛</div>
+            <h2 id="winTitle">Ben Wins!</h2>
+            <p id="winSub"></p>
+            <button class="gold-btn" id="playAgainBtn" type="button">Play Again</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-row">
+        <div class="status-text" id="statusText">Classic starting positions: all 30 checkers on the board. Opening roll: one die each — higher takes the first full turn.</div>
+        <div class="rolled-text hidden" id="rolledText"></div>
+        <div class="move-chips hidden" id="moveChips"><span class="lbl">Moves</span></div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button class="ctl-btn" id="endTurnBtn" type="button" disabled>✓ End Turn</button>
+        <button class="ctl-btn" id="undoBtn" type="button" disabled>↩ Undo</button>
+        <button class="ctl-btn" id="hintBtn" type="button" disabled>💡 Hint</button>
+        <button class="ctl-btn" id="resignBtn" type="button">⚑ Resign</button>
+        <button class="ctl-btn" id="rulesBtn" type="button" aria-label="How to play acey-deucey">? Rules</button>
+        <button class="ctl-btn" id="inviteBtn" type="button">✉ Invite Player</button>
+        <div class="spacer"></div>
+        <button class="ctl-btn" id="settingsBtn" type="button" aria-label="Settings">⚙ Settings</button>
+        <button class="roll-btn ready" id="rollBtn" type="button">🎲 OPENING ROLL</button>
+      </div>
+    </section>
+
+    <aside class="chat" aria-label="Live chat and trash talk">
+      <div class="chat-head">
+        <h2>LIVE CHAT &amp; TRASH TALK</h2>
+        <div class="chat-tools">
+          <button type="button" id="muteBtn" aria-label="Mute table talk" title="Mute">🔊</button>
+          <button type="button" id="reportBtn" aria-label="Report" title="Report">⚑</button>
+          <button type="button" id="collapseBtn" aria-label="Collapse chat" title="Collapse chat">▾</button>
+        </div>
+        <div class="sub"><span class="dot"></span><span id="chatSub">Heidi is the computer opponent · burgundy checkers</span></div>
+        <div class="roll-hist" id="rollHist">Rolls will appear here — every throw, on the record.</div>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <button type="button" id="chatExtrasToggle" class="chat-extras-toggle" aria-expanded="false">💬 Trash talk & reactions ▾</button>
+      <div class="starters hidden" id="starters">
+        <button class="st-dismiss" id="starterDismiss" type="button" aria-label="Dismiss conversation starter">✕</button>
+        <div class="st-label">Conversation starter</div>
+        <div class="st-text" id="starterText">What’s your ideal first date?</div>
+        <div class="st-btns">
+          <button type="button" id="starterSend">Ask it</button>
+          <button type="button" id="starterNext">Another</button>
+        </div>
+      </div>
+      <div class="reactions hidden" id="reactions">
+        <span class="r-label">React</span>
+        <button type="button" data-react="😂" aria-label="React laughing">😂</button>
+        <button type="button" data-react="🔥" aria-label="React fire">🔥</button>
+        <button type="button" data-react="👏" aria-label="React applause">👏</button>
+        <button type="button" data-react="😉" aria-label="React wink">😉</button>
+        <button type="button" data-react="❤️" aria-label="React heart">❤️</button>
+      </div>
+      <div class="quick hidden" id="quickRow">
+        <button type="button" data-say="Is that your best move? 😂">Is that your best move? 😂</button>
+        <button type="button" data-say="You’re going down!">You’re going down!</button>
+        <button type="button" data-say="Nice roll. Lucky you!">Nice roll. Lucky you!</button>
+        <button type="button" data-say="Rematch?">Rematch?</button>
+        <button type="button" data-say="Dinner’s on the loser! 😉">Dinner’s on the loser! 😉</button>
+        <button type="button" data-say="I think you’re bluffing.">I think you’re bluffing.</button>
+        <button type="button" data-say="You’re cute when you’re competitive.">You’re cute when you’re competitive.</button>
+      </div>
+      <div class="sender-row" id="senderRow">
+        <span>Sending as</span>
+        <div class="seg" id="senderSeg">
+          <button type="button" data-sender="cream" class="on">Ben</button>
+          <button type="button" data-sender="burg">Heidi</button>
+        </div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" placeholder="Type a message…" autocomplete="off" maxlength="240" aria-label="Type a message to Heidi" />
+        <button class="send-btn" type="submit" aria-label="Send message">➤</button>
+      </form>
+    </aside>
+  </main>
+</div>
+
+<div class="modal-back hidden" id="rulesModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="How to play acey-deucey">
+    <h2>How to Play Acey-Deucey</h2>
+    <p>Ben's house rules — the American / Navy variant. Same board as backgammon, wilder dice.</p>
+    <ul class="rules-list">
+      <li><b>Classic start.</b> All 30 checkers begin on the board in traditional backgammon positions. Reserve trays start empty; hit checkers go to the bar and must re-enter first.</li>
+      <li><b>Opening.</b> Each player rolls one die. Higher plays first; ties re-roll. The winner then takes a normal fresh two-dice turn.</li>
+      <li><b>No reserve entry at the start.</b> The game begins with all checkers on the board. A checker hit during play must re-enter from the bar before other moves.</li>
+      <li><b>Direction.</b> Ivory travels around the board one way, Burgundy the opposite — the arrows on the frame show each player's route home.</li>
+      <li><b>Use your dice.</b> Both numbers must be played if a legal sequence allows; if only one can be played, it must be the higher. One checker may use both dice if the middle point is open. A point with 2+ opposing checkers is blocked; a single blot can be hit.</li>
+      <li><b>Doubles.</b> Four moves of that number — and <b>no</b> bonus roll. The turn then passes.</li>
+      <li><b>Acey Deucey (1–2).</b> The signature roll: play the 1 and the 2 as far as legally possible, then <b>choose any doubles</b> (1–1 to 6–6), play four moves, then take a <b>bonus roll</b>. Blocked numbers don't cancel the bonus. Sequence: ACEY DEUCEY → PLAY 1 &amp; 2 → CHOOSE DOUBLES → PLAY FOUR MOVES → BONUS ROLL.</li>
+      <li><b>Hits &amp; the bar.</b> Landing on a blot sends it to the bar. Bar checkers re-enter before anything else — before reserve entry and before board moves.</li>
+      <li><b>Bearing off.</b> Once all 15 are entered, none on the bar, and all inside your home board, bear off with the exact die — or a higher die if no friendly checker sits farther from the edge. Tap the bear-off tray when it's legal.</li>
+      <li><b>Winning &amp; matches.</b> First to bear off all 15 wins the game. Play a single game, best of 3, or best of 5 (Settings). No doubling cube, no gammon.</li>
+    </ul>
+    <div class="modal-actions">
+      <button class="gold-btn" id="rulesClose" type="button">Back to the Table</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back hidden" id="settingsModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <h2>Settings</h2>
+    <p>House rules for the lounge table.</p>
+    <div class="set-row">
+      <div class="lab">Opponent<small>Heidi the computer, or pass-and-play with a friend</small></div>
+      <div class="seg" id="setMode">
+        <button type="button" data-mode="cpu" class="on">vs Heidi</button>
+        <button type="button" data-mode="2p">2 Players</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <div class="lab">Heidi difficulty<small>Fair dice at every level; only move choices change</small></div>
+      <select id="difficultySelect" aria-label="Computer difficulty" style="background:#24190f;color:#ffe9a8;border:1px solid #9a7c3c;padding:10px;border-radius:8px"><option value="easy">Easy — Rookie</option><option value="medium" selected>Medium — Competitor</option><option value="hard">Hard — Shark</option><option value="diabolical">Diabolical — No Mercy</option></select>
+    </div>
+    <div class="set-row">
+      <div class="lab">Player names<small>Ivory (bottom) and Burgundy (top)</small></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end">
+        <input class="name-input" id="nameCreamInput" value="Ben" maxlength="14" aria-label="Ivory player name" />
+        <input class="name-input" id="nameBurgInput" value="Heidi" maxlength="14" aria-label="Burgundy player name" />
+      </div>
+    </div>
+    <div class="set-row">
+      <div class="lab">Match length<small>Games won decide the match</small></div>
+      <div class="seg" id="setMatch">
+        <button type="button" data-match="1" class="on">Single</button>
+        <button type="button" data-match="3">Best of 3</button>
+        <button type="button" data-match="5">Best of 5</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <div class="lab">Checker set<small>Three lounge finishes</small></div>
+      <div class="seg wrap-seg" id="setTheme">
+        <button type="button" data-theme="classic" class="on">Ivory / Burgundy</button>
+        <button type="button" data-theme="walnut">Pearl / Walnut</button>
+        <button type="button" data-theme="midnight">Silver / Midnight</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <div class="lab">Sound<small>Dice rattle, checker clack, the knock of a hit</small></div>
+      <button class="switch" id="setSound" role="switch" aria-checked="true" aria-label="Sound"></button>
+    </div>
+    <div class="set-row">
+      <div class="lab">Auto-roll<small>Your dice roll themselves when your turn comes</small></div>
+      <button class="switch" id="setAutoRoll" role="switch" aria-checked="false" aria-label="Auto-roll"></button>
+    </div>
+    <div class="set-row">
+      <div class="lab">Heidi's table talk<small>She comments on hits, doubles, and luck</small></div>
+      <button class="switch" id="setTalk" role="switch" aria-checked="true" aria-label="Heidi's table talk"></button>
+    </div>
+    <div class="set-row">
+      <div class="lab">Point numbers<small>Show 1–24 around the board</small></div>
+      <button class="switch" id="setNums" role="switch" aria-checked="false" aria-label="Point numbers"></button>
+    </div>
+    <div class="set-row">
+      <div class="lab">Animation speed<small>How briskly checkers glide</small></div>
+      <div class="seg" id="setSpeed">
+        <button type="button" data-speed="normal" class="on">Normal</button>
+        <button type="button" data-speed="fast">Fast</button>
+      </div>
+    </div>
+    <div class="phase-note"><b>Phase 1 prototype</b> — fully playable here: vs the computer or local pass-and-play, with chat at the table. Online rooms and invite links arrive in Phase 2; the dating-platform embed in Phase 3. Tap <b>Invite Player</b> for the roadmap.</div>
+    <div class="modal-actions">
+      <button class="ctl-btn" id="newGameBtn" type="button">New Game</button>
+      <button class="gold-btn" id="settingsClose" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back hidden" id="inviteModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Invite a player">
+    <h2>Invite Player</h2>
+    <p><b>Phase 1 — live now.</b> This table plays in full: Ben vs Heidi the computer, or local two-player pass-and-play (Settings → Opponent), with trash-talk chat, reactions, and conversation starters.</p>
+    <p><b>Phase 2 — online multiplayer.</b> Private game rooms, shareable invitation links, real-time synchronised dice, moves and chat, reconnection, and rematches — with server-authoritative game state and trusted dice so nobody can fudge a roll.</p>
+    <p><b>Phase 3 — dating-platform edition.</b> The game embedded inside dating sites and apps, with platform branding, themes, identity integration, and privacy controls.</p>
+    <p>Until Phase 2 lands, the honest way to invite someone is to hand them this device — pass-and-play is ready, and the trash talk is better in person anyway.</p>
+    <div class="modal-actions">
+      <button class="ctl-btn" id="invite2pBtn" type="button">Play 2-Player Here</button>
+      <button class="gold-btn" id="inviteClose" type="button">Back to the Table</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back hidden" id="resignModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Resign">
+    <h2>Resign this game?</h2>
+    <p id="resignSub">Heidi takes the crown — and she will absolutely mention it over drinks.</p>
+    <div class="modal-actions">
+      <button class="ctl-btn" id="resignCancel" type="button">Keep Playing</button>
+      <button class="gold-btn" id="resignConfirm" type="button">Resign</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= geometry: flat top-down board, uniform checkers =================
+   Board is 1.42:1. Hand tray x 0.8–8.7%, field x 9.5–89.8%, bar centred 49.65%,
+   bear-off tray 91–98.2%. Columns are whole-column tap targets. */
+var FIELD_L = 9.5, FIELD_R = 89.8, BAR_X = 49.65, BAR_W = 5.2, TRAY_X = 94.6, HAND_X = 4.75;
+var HALF_W = (FIELD_R - FIELD_L - BAR_W) / 2;          /* 37.55 */
+var COL_W = HALF_W / 6;                                /* 6.258 */
+var CHK_W = 5.95, CHK_H = CHK_W * 1.42, STACK_STEP = CHK_H * 0.82;
+function colOf(idx){ return idx < 12 ? 11 - idx : idx - 12; }
+function isTop(idx){ return idx >= 12; }
+function colX(col){
+  return col < 6 ? FIELD_L + COL_W * (col + 0.5)
+                 : BAR_X + BAR_W / 2 + COL_W * (col - 6 + 0.5);
+}
+function pointPos(idx, stackI){
+  var i = Math.min(stackI, 4), x = colX(colOf(idx));
+  return isTop(idx)
+    ? { x:x, y: 4.6 + CHK_H / 2 + i * STACK_STEP }
+    : { x:x, y: 95.4 - CHK_H / 2 - i * STACK_STEP };
+}
+function barPos(player, stackI){
+  var i = Math.min(stackI, 3);
+  return player === "cream"
+    ? { x:BAR_X, y: 71 - i * STACK_STEP }
+    : { x:BAR_X, y: 29 + i * STACK_STEP };
+}
+function offPos(player, stackI){
+  var i = Math.min(stackI || 0, 14);
+  return player === "cream"
+    ? { x:TRAY_X, y: 91.5 - i * 3.05 }
+    : { x:TRAY_X, y: 8.5 + i * 3.05 };
+}
+function handPos(player, stackI){
+  var i = Math.min(stackI || 0, 14);
+  return player === "cream"
+    ? { x:HAND_X, y: 91.5 - i * 2.85 }
+    : { x:HAND_X, y: 8.5 + i * 2.85 };
+}
+function posOf(loc, player, stackI){
+  if (loc === "bar") return barPos(player, stackI || 0);
+  if (loc === "off") return offPos(player, stackI || 0);
+  if (loc === "hand") return handPos(player, stackI || 0);
+  return pointPos(loc, stackI || 0);
+}
+
+/* ================= game state & rules engine ================= */
+var CREAM = "cream", BURG = "burg";
+/* Acey-deucey: empty board, all 15 checkers in hand. Cream (Ben) moves
+   24→1, home 1–6 (idx 0–5), enters on burgundy's n-point (idx 24−n).
+   Burgundy (Heidi) moves 1→24, home idx 18–23, enters at idx n−1. */
+function openingState(){
+  var pts = new Array(24).fill(0);
+  // Classic backgammon layout; cream moves toward index 0, burgundy toward 23.
+  [[23,2],[12,5],[7,3],[5,5]].forEach(function(x){ pts[x[0]] = x[1]; });
+  [[0,2],[11,5],[16,3],[18,5]].forEach(function(x){ pts[x[0]] = -x[1]; });
+  return { pts:pts, barC:0, barB:0, offC:0, offB:0, handC:0, handB:0 };
+}
+function cloneState(s){
+  return { pts:s.pts.slice(), barC:s.barC, barB:s.barB, offC:s.offC, offB:s.offB, handC:s.handC, handB:s.handB };
+}
+function signOf(p){ return p === CREAM ? 1 : -1; }
+function oppOf(p){ return p === CREAM ? BURG : CREAM; }
+function barOf(s,p){ return p === CREAM ? s.barC : s.barB; }
+function offOf(s,p){ return p === CREAM ? s.offC : s.offB; }
+function handOf(s,p){ return p === CREAM ? s.handC : s.handB; }
+function entryPoint(p, die){ return p === CREAM ? 24 - die : die - 1; }
+function pipCount(s,p){
+  /* in-hand and bar checkers count 25: entry plus the full journey home */
+  var total = (barOf(s,p) + handOf(s,p)) * 25, i, c;
+  for (i=0;i<24;i++){ c = s.pts[i] * signOf(p); if (c>0) total += c * (p===CREAM ? i+1 : 24-i); }
+  return total;
+}
+function allHome(s,p){
+  if (barOf(s,p) > 0 || handOf(s,p) > 0) return false;
+  var i;
+  if (p === CREAM){ for (i=6;i<24;i++) if (s.pts[i] > 0) return false; }
+  else { for (i=0;i<18;i++) if (s.pts[i] < 0) return false; }
+  return true;
+}
+/* moves for one die; move = {from: idx|'bar'|'hand', to: idx|'off', die, hit}
+   Ben's rules — priority per die: bar re-entry first, then RESERVE entry,
+   then board moves. A die may only drop to a lower priority when no legal
+   higher-priority use exists for that die (e.g. its entry point is blocked).
+   Bear-off: exact die, or a higher die when no friendly checker is farther
+   from the bearing-off edge (standard overshoot). */
+function genMoves(s, p, die){
+  var moves = [], sg = signOf(p), i, dest;
+  function tryDest(from, d){
+    if (d < 0 || d > 23) return;
+    if (s.pts[d] * sg >= -1) moves.push({ from:from, to:d, die:die, hit: s.pts[d] * sg === -1 });
+  }
+  if (barOf(s,p) > 0){
+    tryDest("bar", entryPoint(p, die));
+    return moves;
+  }
+  if (handOf(s,p) > 0){
+    tryDest("hand", entryPoint(p, die));
+    if (moves.length) return moves;   /* reserve entry is mandatory for this die */
+    /* entry blocked for this die: it may move a board checker instead */
+  }
+  var home = allHome(s,p);
+  var farthest = 0;
+  if (home){
+    for (i=0;i<24;i++) if (s.pts[i] * sg > 0)
+      farthest = Math.max(farthest, p === CREAM ? i + 1 : 24 - i);
+  }
+  for (i=0;i<24;i++){
+    if (s.pts[i] * sg <= 0) continue;
+    dest = p === CREAM ? i - die : i + die;
+    if (dest >= 0 && dest <= 23){ tryDest(i, dest); continue; }
+    if (!home) continue;
+    var dist = p === CREAM ? i + 1 : 24 - i;
+    if (die === dist || (die > dist && dist === farthest))
+      moves.push({ from:i, to:"off", die:die, hit:false });
+  }
+  return moves;
+}
+function applyMove(s, p, m){
+  var sg = signOf(p);
+  if (m.from === "bar"){ if (p===CREAM) s.barC--; else s.barB--; }
+  else if (m.from === "hand"){ if (p===CREAM) s.handC--; else s.handB--; }
+  else s.pts[m.from] -= sg;
+  if (m.to === "off"){ if (p===CREAM) s.offC++; else s.offB++; return; }
+  if (s.pts[m.to] * sg === -1){ s.pts[m.to] = 0; if (p===CREAM) s.barB++; else s.barC++; }
+  s.pts[m.to] += sg;
+}
+/* Maximal dice use: as many dice as possible; if only one of two, the higher.
+   Memoized search keeps doubles + hand-entry branching fast. */
+function stateKey(s, remaining){
+  return s.pts.join(",") + "|" + s.barC + "," + s.barB + "," + s.handC + "," + s.handB +
+    "," + s.offC + "," + s.offB + "|" + remaining.slice().sort().join(",");
+}
+function makeMaxUsable(p){
+  var memo = {};
+  function maxUsable(state, remaining){
+    if (!remaining.length) return 0;
+    var key = stateKey(state, remaining);
+    if (key in memo) return memo[key];
+    var best = 0, seen = {}, i, d, ms, j;
+    for (i=0;i<remaining.length;i++){
+      d = remaining[i];
+      if (seen[d]) continue; seen[d] = true;
+      ms = genMoves(state, p, d);
+      for (j=0;j<ms.length;j++){
+        var ns = cloneState(state); applyMove(ns, p, ms[j]);
+        var nr = remaining.slice(); nr.splice(nr.indexOf(d), 1);
+        var v = 1 + maxUsable(ns, nr);
+        if (v > best) best = v;
+        if (best === remaining.length){ memo[key] = best; return best; }
+      }
+    }
+    memo[key] = best;
+    return best;
+  }
+  return maxUsable;
+}
+function maxUsableDice(s, p, dice){ return makeMaxUsable(p)(cloneState(s), dice.slice()); }
+/* first moves that lie on some maximal sequence (higher-die rule applied) */
+function legalFirstMoves(s, p, dice){
+  var maxUsable = makeMaxUsable(p);
+  var total = maxUsable(cloneState(s), dice.slice());
+  if (total === 0) return [];
+  var out = [], seen = {}, triedDie = {}, i, d, ms, j;
+  for (i=0;i<dice.length;i++){
+    d = dice[i];
+    if (triedDie[d]) continue; triedDie[d] = true;
+    if (total === 1 && dice.length === 2 && dice[0] !== dice[1] && d !== Math.max(dice[0], dice[1])){
+      /* higher die only, if it is playable at all */
+      if (genMoves(s, p, Math.max(dice[0], dice[1])).length) continue;
+    }
+    ms = genMoves(s, p, d);
+    for (j=0;j<ms.length;j++){
+      var ns = cloneState(s); applyMove(ns, p, ms[j]);
+      var nr = dice.slice(); nr.splice(nr.indexOf(d), 1);
+      if (1 + maxUsable(ns, nr) !== total) continue;
+      var k = ms[j].from + ">" + ms[j].to + ":" + d;
+      if (!seen[k]){ seen[k] = true; out.push(ms[j]); }
+    }
+  }
+  return out;
+}
+/* maximal sequences, enumerated along maximal paths only, capped for speed */
+function bestSequences(s, p, dice, cap){
+  cap = cap || 2500;
+  var maxUsable = makeMaxUsable(p);
+  var total = maxUsable(cloneState(s), dice.slice());
+  var results = [];
+  if (total === 0) return { seqs:[{ moves:[], state:cloneState(s) }], maxUsed:0 };
+  var hiOnly = null;
+  if (total === 1 && dice.length === 2 && dice[0] !== dice[1] &&
+      genMoves(s, p, Math.max(dice[0], dice[1])).length)
+    hiOnly = Math.max(dice[0], dice[1]);
+  function dfs(state, remaining, seq){
+    if (results.length >= cap) return;
+    if (seq.length === total){ results.push({ moves:seq, state:state }); return; }
+    var seen = {}, i, d, ms, j;
+    for (i=0;i<remaining.length;i++){
+      d = remaining[i];
+      if (seen[d]) continue; seen[d] = true;
+      if (seq.length === 0 && hiOnly !== null && d !== hiOnly) continue;
+      ms = genMoves(state, p, d);
+      for (j=0;j<ms.length;j++){
+        var ns = cloneState(state); applyMove(ns, p, ms[j]);
+        var nr = remaining.slice(); nr.splice(nr.indexOf(d), 1);
+        if (seq.length + 1 + maxUsable(ns, nr) !== total) continue;
+        dfs(ns, nr, seq.concat([ms[j]]));
+        if (results.length >= cap) return;
+      }
+    }
+  }
+  dfs(cloneState(s), dice.slice(), []);
+  return { seqs:results, maxUsed:total };
+}
+
+/* ================= evaluation (Heidi's brain + Hint) ================= */
+function scoreState(s, p){
+  var sg = signOf(p), o = oppOf(p), score = 0, i, c, oc;
+  score += (pipCount(s,o) - pipCount(s,p)) * 1.15;
+  score += (offOf(s,p) - offOf(s,o)) * 30;
+  score += (barOf(s,o) - barOf(s,p)) * 27;
+  /* getting checkers out of hand matters, but not at any price: the blot
+     penalties below stop her flooding singletons into a primed home board */
+  score += (handOf(s,o) - handOf(s,p)) * 9;
+  var homeLo = p===CREAM ? 0 : 18, homeHi = p===CREAM ? 5 : 23;
+  var oppHomeLo = p===CREAM ? 18 : 0, oppHomeHi = p===CREAM ? 23 : 5;
+  var run = 0;
+  for (i=0;i<24;i++){
+    c = s.pts[i] * sg; oc = -s.pts[i] * sg;
+    if (c >= 2){
+      score += 9; run++;
+      if (i>=homeLo && i<=homeHi) score += 5 + ((barOf(s,o) > 0 || handOf(s,o) > 0) ? 4 : 0);
+      if (i>=oppHomeLo && i<=oppHomeHi) score += 6;
+      if (run >= 3) score += (run - 2) * 5;
+    } else {
+      run = 0;
+      if (c === 1){
+        score -= 7;
+        if (i>=oppHomeLo && i<=oppHomeHi) score -= 9;
+        var shots = 0, d, j;
+        for (d=1; d<=6; d++){
+          j = p===CREAM ? i - d : i + d;
+          if (j>=0 && j<=23 && s.pts[j] * sg < 0) shots += Math.min(-s.pts[j]*sg, 2);
+        }
+        /* opponent entering from bar or hand lands in p's home board */
+        if (barOf(s,o) > 0 || handOf(s,o) > 0){
+          var entryDie = p===CREAM ? i + 1 : 24 - i;
+          if (entryDie >= 1 && entryDie <= 6) shots += 2;
+        }
+        score -= Math.min(shots, 6) * 2.4;
+      }
+    }
+    if (oc >= 2 && i>=homeLo && i<=homeHi) score -= 4;
+    if (c > 4) score -= (c - 4) * 2.2;   /* buried checkers waste moves */
+  }
+  /* bearing off rewards checkers spread across home points (exact + overshoot) */
+  if (handOf(s,p) === 0 && barOf(s,p) === 0){
+    var distinct = 0, outside = 0;
+    for (i=0;i<24;i++){
+      c = s.pts[i] * sg;
+      if (c > 0 && i>=homeLo && i<=homeHi) distinct++;
+      else if (c > 0) outside += c;
+    }
+    if (outside === 0) score += distinct * 6;
+    else if (outside <= 3) score += distinct * 2.5;
+  }
+  return score;
+}
+function chooseSequence(s, p, dice){
+  var level = settings.difficulty || "medium";
+  var cap = level === "diabolical" ? 2400 : level === "hard" ? 1400 : 800;
+  var bs = bestSequences(s, p, dice, cap);
+  if (!bs.seqs.length || bs.maxUsed === 0) return null;
+  var ranked = bs.seqs.map(function(r){
+    var sc = scoreState(r.state, p);
+    r.moves.forEach(function(m){ if(m.hit) sc+=6; if(m.to==="off") sc+=9; if(m.from==="bar") sc+=7; });
+    return {r:r,sc:sc};
+  }).sort(function(a,b){return b.sc-a.sc;});
+  if(level==="diabolical") return ranked[0].r;
+  if(level==="hard") return ranked[Math.floor(Math.random()*Math.min(3,ranked.length))].r;
+  if(level==="easy") return ranked[Math.floor(Math.random()*ranked.length)].r;
+  return ranked[Math.floor(Math.random()*Math.min(10,ranked.length))].r;
+}
+
+/* pick the named double by position: best resulting board, with a premium
+   for using all four moves (the bonus roll follows either way) */
+function chooseNamedDouble(s, p){
+  var bestN = 6, bestScore = -Infinity, n;
+  for (n=1;n<=6;n++){
+    var bs = bestSequences(s, p, [n,n,n,n], 300);
+    var bestForN = -Infinity;
+    bs.seqs.forEach(function(r){
+      var sc = scoreState(r.state, p);
+      r.moves.forEach(function(m){
+        if (m.hit) sc += 6;
+        if (m.to === "off") sc += 9;
+        if (m.from === "bar") sc += 7;
+        if (m.from === "hand") sc += 4;
+      });
+      if (sc > bestForN) bestForN = sc;
+    });
+    if (bs.maxUsed === 4) bestForN += 10;
+    else bestForN -= (4 - bs.maxUsed) * 7;
+    if (bestForN > bestScore){ bestScore = bestForN; bestN = n; }
+  }
+  return bestN;
+}
+
+/* ================= UI state ================= */
+var $ = function(id){ return document.getElementById(id); };
+var state = openingState();
+var phase = "opening";            /* opening | awaitRoll | moving | picking | cpu | over */
+var busy = false;
+var dice = [1,2], movesLeft = [], usedDice = [], diceIdle = true;
+var rollKind = "normal";          /* normal | doubles | acey | named — current segment */
+var bonusRoll = false;            /* awaitRoll is the acey-deucey bonus roll */
+var turnPlayer = CREAM;           /* whose segment / roll it is */
+var aceyStage = -1;               /* -1 none, 0 announced, 1 play 1&2, 2 choose, 3 four moves, 4 bonus roll */
+var segmentFromBonus = false;
+var matchLength = 1;              /* 1 single, 3 best-of-3, 5 best-of-5 */
+var matchOver = false;
+var names = { cream:"Ben", burg:"Heidi" };
+var THEMES = {
+  classic:{ cream:"Ivory", burg:"Burgundy" },
+  walnut:{ cream:"Pearl", burg:"Walnut" },
+  midnight:{ cream:"Silver", burg:"Midnight Blue" }
+};
+function nameOf(p){ return names[p]; }
+function colorOf(p){ return THEMES[settings.theme][p]; }
+function isCpu(p){ return settings.mode === "cpu" && p === BURG; }
+function bannerKind(p){ return p === BURG ? "heidi" : "ben"; }
+function turnLabel(p){
+  var who = (settings.mode === "cpu" && p === CREAM) ? "YOUR TURN" : nameOf(p).toUpperCase() + "'S TURN";
+  return who + " — " + colorOf(p).toUpperCase();
+}
+var gameGen = 0;                  /* bumped on new game / resign to cancel stale async turns */
+var selected = null;              /* long-press selection: idx | 'bar' | null */
+var dragSrc = null;
+var hintMove = null;
+var lastMove = null;              /* {from,to,player} for fading gold rings */
+var undoStack = [];
+var tapQueue = [];
+var rollHistory = [];
+var wins = { cream:0, burg:0 };   /* games won — the match tally */
+var gamesPlayed = 1;
+var settings = { sound:true, talk:true, nums:false, autoRoll:false, speed:"normal", mode:"cpu", difficulty:"medium", theme:"classic" };
+function speedMul(){ return settings.speed === "fast" ? 0.62 : 1; }
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms * speedMul()); }); }
+function rand(n){ return 1 + Math.floor(Math.random() * n); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+function reducedMotion(){ return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+
+/* ================= sound (synthesised, no files) ================= */
+var audioCtx = null;
+function ensureAudio(){
+  if (!settings.sound) return null;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }catch(e){ return null; }
+}
+function tone(freq, dur, type, gain, when){
+  var ctx = ensureAudio(); if (!ctx) return;
+  var t = ctx.currentTime + (when || 0);
+  var o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(gain || 0.07, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBurst(dur, gain, when, freq){
+  var ctx = ensureAudio(); if (!ctx) return;
+  var t = ctx.currentTime + (when || 0);
+  var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  var data = buf.getChannelData(0), i;
+  for (i=0;i<len;i++) data[i] = (Math.random()*2 - 1) * (1 - i/len);
+  var src = ctx.createBufferSource(); src.buffer = buf;
+  var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 2200; f.Q.value = 0.8;
+  var g = ctx.createGain(); g.gain.value = gain;
+  src.connect(f); f.connect(g); g.connect(ctx.destination);
+  src.start(t);
+}
+var sfx = {
+  dice: function(){ for (var i=0;i<5;i++) noiseBurst(0.04, 0.13, i*0.062, 1900 + Math.random()*1500); },
+  clack:function(){ noiseBurst(0.05, 0.2, 0, 1150); tone(240, 0.07, "triangle", 0.06); },
+  knock:function(){ noiseBurst(0.09, 0.27, 0, 560); tone(140, 0.16, "triangle", 0.1); tone(392, 0.13, "sine", 0.045, 0.05); },
+  thud: function(){ noiseBurst(0.07, 0.16, 0, 420); tone(120, 0.12, "sine", 0.07); },
+  select:function(){ tone(680, 0.055, "sine", 0.03); },
+  swap: function(){ tone(520, 0.06, "sine", 0.04); tone(780, 0.06, "sine", 0.04, 0.06); },
+  dull: function(){ tone(180, 0.09, "sine", 0.04); },
+  acey: function(){ [523,659,784,1047].forEach(function(f,i){ tone(f, 0.2, "triangle", 0.065, i*0.085); }); },
+  win:  function(){ [392,523,659,784,1047].forEach(function(f,i){ tone(f, 0.32, "triangle", 0.075, i*0.12); }); },
+  lose: function(){ [392,330,262].forEach(function(f,i){ tone(f, 0.28, "triangle", 0.065, i*0.15); }); }
+};
+
+/* ================= chat ================= */
+var lastTalkAt = 0, lastLine = "";
+function timeNow(){
+  var d = new Date(), h = d.getHours(), m = d.getMinutes();
+  var ap = h >= 12 ? "PM" : "AM"; h = h % 12; if (h === 0) h = 12;
+  return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+}
+function addMsg(who, text){   /* who: cream | burg */
+  var msgs = $("msgs");
+  var row = document.createElement("div");
+  row.className = "msg " + (who === CREAM ? "me" : "heidi");
+  var av = document.createElement("div");
+  av.className = "mav " + (who === CREAM ? "ben" : "heidi");
+  av.textContent = (nameOf(who) || "?").charAt(0).toUpperCase();
+  av.title = nameOf(who);
+  var bub = document.createElement("div");
+  bub.className = "bubble"; bub.textContent = text;
+  var tm = document.createElement("div");
+  tm.className = "mtime"; tm.textContent = timeNow();
+  row.appendChild(av); row.appendChild(bub); row.appendChild(tm);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+  return row;
+}
+function addSystem(text){
+  var msgs = $("msgs");
+  var row = document.createElement("div");
+  row.className = "msg system";
+  var bub = document.createElement("div");
+  bub.className = "bubble"; bub.textContent = text;
+  row.appendChild(bub);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+  return row;
+}
+function heidiSay(text, force){
+  if (!settings.talk && !force) return;
+  var now = Date.now();
+  if (!force && now - lastTalkAt < 7000) return;
+  lastTalkAt = now;
+  if (settings.mode !== "cpu") return;
+  addMsg(BURG, text);
+}
+function heidiLine(pool, force){
+  var line = pick(pool), guard = 0;
+  while (line === lastLine && guard++ < 6) line = pick(pool);
+  lastLine = line;
+  heidiSay(line, force);
+}
+var LINES = {
+  greet: [
+    "Well hello, Ben. Empty board, fifteen in reserve each — proper acey-deucey. Opening roll when you're ready.",
+    "Evening, handsome. The walnut is polished and so am I. One die each — higher takes the first turn.",
+    "You came back for more? I do admire a man who knows what he likes."
+  ],
+  rematch: [
+    "Rematch. Empty board, fresh luck. My favourite kind of second date.",
+    "Again? Careful, Ben — this is becoming a habit. A lovely one.",
+    "Shuffle up the luck, darling. Same table, same teasing."
+  ],
+  openingHeidi: [
+    "Higher die — the first turn is mine. Watch and learn, darling.",
+    "The opening is mine. Fresh dice, reserve first. Try not to look too impressed."
+  ],
+  openingBen: [
+    "Higher die is yours. Fresh roll, Ben — all checkers begin on the board.",
+    "You take the opening. The board is yours — for now."
+  ],
+  openingTie: [
+    "Tied. Even the dice can't decide between us. Roll again.",
+    "Same number. Fate is flirting. Again, darling."
+  ],
+  sheHits: [
+    "And… you're on the bar. Don't pout, it doesn't suit you.",
+    "Hit! I almost feel guilty. Almost.",
+    "Off you go to the bar, darling. I'll keep your seat warm.",
+    "That blot was practically waving at me."
+  ],
+  heHits: [
+    "Ouch. Bold, Ben. I like bold.",
+    "You hit me? And here I thought we were getting along.",
+    "Fine. The bar has good lighting anyway.",
+    "Noted. Revenge is already chilling on ice."
+  ],
+  sheDoubles: [
+    "Doubles! Four moves of trouble, darling.",
+    "Oh, the dice adore me tonight. Four moves, all mine.",
+    "Doubles, darling. Try to keep up."
+  ],
+  heDoubles: [
+    "Doubles? The dice are flirting with you now. Four moves — bonus roll, house rules.",
+    "Four moves and another roll. Don't waste them showing off. Actually — do.",
+    "Lucky roll, Ben. I'm watching those hands."
+  ],
+  sheAcey: [
+    "ACEY-DEUCEY! One-two — then I name my double and roll again. The crown suits me, don't you think?",
+    "Acey-deucey! Even the board is blushing.",
+    "One and two — the namesake roll. I shall savour it."
+  ],
+  heAcey: [
+    "Acey-deucey! Play the 1 and 2, name any double, then roll again. Fine, the crown looks good on you too.",
+    "One-two! The house roll. Show-off.",
+    "Acey-deucey, Ben. Careful — charm like that is dangerous."
+  ],
+  sheForfeit: [
+    "Part of my 1–2 is blocked — but the bonus stands. I still name my double.",
+    "Blocked on a number, yet the acey-deucey bonus is mine regardless. House rules, darling."
+  ],
+  heForfeit: [
+    "A number blocked, Ben — but your bonus stands. Name your double.",
+    "The board tried to spoil it. No forfeit in this house — choose your doubles."
+  ],
+  sheNamedPartial: [
+    "My named double only half-played — the bonus roll is still mine.",
+    "Partial double, bonus roll regardless. The board giveth."
+  ],
+  heNamedPartial: [
+    "Your named double couldn't finish — bonus roll is yours anyway, Ben.",
+    "Half a double, full bonus. I'll try to look sympathetic."
+  ],
+  sheNoMove: [
+    "No moves? The board has spoken, and it said 'not tonight'.",
+    "Blocked everywhere. Even I can't charm my way through that.",
+    "Stuck. Pour yourself something smug, you've earned it."
+  ],
+  heNoMove: [
+    "No legal moves, darling. I'll try not to smile. Failing.",
+    "Blocked! I do love a well-built wall.",
+    "Nowhere to go? Sit with me a moment, then."
+  ],
+  sheBears: [
+    "Bearing off. Race you home, Ben.",
+    "One home. The finish line looks good from here.",
+    "Off the board she goes. Catch up, darling."
+  ],
+  heBears: [
+    "Bearing off already? The race is on, Ben.",
+    "One home for you. The race is on.",
+    "Look at you, nearly home. Don't trip now."
+  ],
+  sheWins: [
+    "And that's the game. Drinks are on you, darling.",
+    "I win, darling. Rematch, or are you buying me dinner first?",
+    "Checkmate's cousin. Same time tomorrow?"
+  ],
+  heWins: [
+    "You win. I demand a rematch and possibly your number.",
+    "Beaten fair and square. It's annoyingly attractive.",
+    "The crown is yours tonight, Ben. Wear it well."
+  ],
+  resign: [
+    "Resigning? Graceful. I'll allow it — this once.",
+    "Waving the white flag already? Fine. Drinks, then."
+  ],
+  generic: [
+    "Mmm. Tell me more while I plan your downfall.",
+    "Careful, Ben. Flattery will get you everywhere except past my prime.",
+    "Noted, darling. Now watch this move.",
+    "You talk a good game. Let's see the dice agree.",
+    "Is that confidence, or are you just happy to see me?",
+    "Keep talking. It distracts you beautifully."
+  ]
+};
+function heidiReply(text){
+  var t = text.toLowerCase(), pool = LINES.generic;
+  if (/\b(hi|hello|hey|evening)\b/.test(t)) pool = ["Hello yourself. Eyes on the board, Ben.","Hey, handsome. Roll something pretty."];
+  else if (t.indexOf("acey") >= 0) pool = ["Acey-deucey is my love language. Roll one and prove it.","One-two, baby. The crown is watching."];
+  else if (/\b(win|beat|crush|destroy)\b/.test(t)) pool = ["Win first, brag later, darling.","Bold words. The dice haven't heard them yet."];
+  else if (/\b(luck|lucky|cheat|rigged)\b/.test(t)) pool = ["Luck? I prefer to call it talent with good lighting.","The dice are honest. It's me you should worry about."];
+  else if (/\b(drink|wine|dinner|date)\b/.test(t)) pool = ["Win this one and I'll consider the wine list.","A drink sounds lovely. After I finish beating you."];
+  else if (/\b(beautiful|gorgeous|pretty|stunning)\b/.test(t)) pool = ["Flattery noted and banked. Your move, charmer.","Careful — compliments make me roll doubles."];
+  else if (t.indexOf("rematch") >= 0) pool = ["Rematch anytime. I never say no to you twice.","Finish this one first, darling."];
+  else if (/\b(sorry|oops)\b/.test(t)) pool = ["Forgiven. Mostly. Move, Ben.","Apology accepted. The blot, however, is mine."];
+  else if (t.indexOf("nice move") >= 0) pool = ["Why thank you. I practise in the mirror.","You noticed. Good eye, Ben."];
+  else if (t.indexOf("bring it") >= 0) pool = ["Oh, it's already brought.","Consider it brought, darling."];
+  else if (t.indexOf("darling") >= 0) pool = ["Darling, is it? Someone's feeling brave.","Mmm. Say it again after you roll."];
+  var typing = document.createElement("div");
+  typing.className = "msg heidi typing";
+  typing.innerHTML = '<div class="mav heidi">H</div><div class="bubble"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span></div>';
+  $("msgs").appendChild(typing);
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+  setTimeout(function(){
+    typing.remove();
+    lastTalkAt = Date.now();
+    if (settings.mode === "cpu") addMsg(BURG, pick(pool));
+  }, 800 + Math.random() * 600);
+}
+
+/* ================= board artwork (SVG, drawn once) ================= */
+function buildBoardSvg(){
+  var X = function(p){ return (p * 14.2).toFixed(1); };   /* % width  -> viewBox */
+  var Y = function(p){ return (p * 10).toFixed(1); };     /* % height -> viewBox */
+  var s = "";
+  s += '<defs>'
+    + '<linearGradient id="fieldG" x1="0" y1="0" x2="0" y2="1">'
+    +   '<stop offset="0" stop-color="#7a421c"/><stop offset=".5" stop-color="#8d5024"/><stop offset="1" stop-color="#683613"/>'
+    + '</linearGradient>'
+    + '<linearGradient id="ivoryG" x1="0" y1="0" x2="0" y2="1">'
+    +   '<stop offset="0" stop-color="#fffdf2"/><stop offset=".55" stop-color="#ffedb8"/><stop offset="1" stop-color="#e3bd72"/>'
+    + '</linearGradient>'
+    + '<linearGradient id="burgG" x1="0" y1="0" x2="0" y2="1">'
+    +   '<stop offset="0" stop-color="#e02a4e"/><stop offset=".55" stop-color="#b01635"/><stop offset="1" stop-color="#6e0d20"/>'
+    + '</linearGradient>'
+    + '<linearGradient id="walnutG" x1="0" y1="0" x2="1" y2="0">'
+    +   '<stop offset="0" stop-color="#3d1e0b"/><stop offset=".28" stop-color="#6b3a18"/><stop offset=".52" stop-color="#7d471f"/>'
+    +   '<stop offset=".76" stop-color="#5a2e12"/><stop offset="1" stop-color="#331806"/>'
+    + '</linearGradient>'
+    + '<linearGradient id="trayG" x1="0" y1="0" x2="1" y2="0">'
+    +   '<stop offset="0" stop-color="#1f0d04"/><stop offset=".5" stop-color="#3a1c0a"/><stop offset="1" stop-color="#1a0a03"/>'
+    + '</linearGradient>'
+    + '<pattern id="grain" width="260" height="46" patternUnits="userSpaceOnUse">'
+    +   '<path d="M0 8 Q 65 2 130 8 T 260 8" fill="none" stroke="rgba(30,12,3,.35)" stroke-width="2.4"/>'
+    +   '<path d="M0 20 Q 65 26 130 20 T 260 20" fill="none" stroke="rgba(255,196,120,.13)" stroke-width="1.8"/>'
+    +   '<path d="M0 33 Q 65 27 130 33 T 260 33" fill="none" stroke="rgba(30,12,3,.28)" stroke-width="2"/>'
+    +   '<path d="M0 43 Q 65 48 130 43 T 260 43" fill="none" stroke="rgba(255,196,120,.09)" stroke-width="1.5"/>'
+    + '</pattern>'
+    + '<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+    +   '<rect width="7" height="7" fill="none"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(0,0,0,.13)" stroke-width="2"/>'
+    + '</pattern>'
+    + '</defs>';
+  /* frame */
+  s += '<rect x="0" y="0" width="1420" height="1000" fill="url(#walnutG)"/>';
+  s += '<rect x="0" y="0" width="1420" height="1000" fill="url(#grain)"/>';
+  s += '<rect x="6" y="6" width="1408" height="988" rx="22" fill="none" stroke="rgba(255,220,140,.5)" stroke-width="2.5"/>';
+  /* playing field */
+  s += '<rect x="' + X(FIELD_L) + '" y="' + Y(3.4) + '" width="' + X(FIELD_R-FIELD_L) + '" height="' + Y(93.2) + '"'
+     + ' rx="14" fill="url(#fieldG)" stroke="rgba(255,233,168,.7)" stroke-width="3"/>';
+  s += '<rect x="' + X(FIELD_L) + '" y="' + Y(3.4) + '" width="' + X(FIELD_R-FIELD_L) + '" height="' + Y(93.2) + '" rx="14" fill="url(#grain)" opacity=".55"/>';
+  /* points */
+  var col, cx, half = COL_W * 0.46, topIvory;
+  for (col=0; col<12; col++){
+    cx = colX(col);
+    topIvory = (col % 2 === 0);
+    s += '<polygon points="' + X(cx-half) + ',' + Y(3.8) + ' ' + X(cx+half) + ',' + Y(3.8) + ' ' + X(cx) + ',' + Y(43.5) + '"'
+       + ' fill="url(#' + (topIvory ? "ivoryG" : "burgG") + ')" stroke="rgba(28,10,2,.7)" stroke-width="2.6"/>';
+    s += '<polygon points="' + X(cx-half) + ',' + Y(96.2) + ' ' + X(cx+half) + ',' + Y(96.2) + ' ' + X(cx) + ',' + Y(56.5) + '"'
+       + ' fill="url(#' + (topIvory ? "burgG" : "ivoryG") + ')" stroke="rgba(28,10,2,.7)" stroke-width="2.6"/>';
+  }
+  s += '<rect x="' + X(FIELD_L) + '" y="' + Y(3.4) + '" width="' + X(FIELD_R-FIELD_L) + '" height="' + Y(93.2) + '" fill="url(#hatch)" opacity=".35"/>';
+  /* bar */
+  s += '<rect x="' + X(BAR_X-BAR_W/2) + '" y="' + Y(3.4) + '" width="' + X(BAR_W) + '" height="' + Y(93.2) + '"'
+     + ' fill="url(#walnutG)" stroke="rgba(255,233,168,.6)" stroke-width="3"/>';
+  s += '<rect x="' + X(BAR_X-BAR_W/2) + '" y="' + Y(3.4) + '" width="' + X(BAR_W) + '" height="' + Y(93.2) + '" fill="url(#grain)" opacity=".7"/>';
+  s += '<text x="' + X(BAR_X) + '" y="' + Y(47.8) + '" text-anchor="middle" font-size="44" fill="#f0cd72">♛</text>';
+  s += '<text x="' + X(BAR_X) + '" y="' + Y(54.5) + '" text-anchor="middle" font-size="21" letter-spacing="3" fill="rgba(255,233,168,.85)" font-family="Jost,sans-serif" font-weight="700">BAR</text>';
+  /* direction indicators: ivory runs top-row leftward then bottom-row rightward;
+     burgundy runs the opposite way round */
+  var cName = colorOf(CREAM).toUpperCase(), bName = colorOf(BURG).toUpperCase();
+  s += '<text x="' + X(29.5) + '" y="' + Y(2.45) + '" text-anchor="middle" font-size="21" letter-spacing="2" fill="#fff3d6" font-family="Jost,sans-serif" font-weight="700">◀ ' + cName + '</text>';
+  s += '<text x="' + X(70) + '" y="' + Y(2.45) + '" text-anchor="middle" font-size="21" letter-spacing="2" fill="#ff9db0" font-family="Jost,sans-serif" font-weight="700">' + bName + ' ▶</text>';
+  s += '<text x="' + X(29.5) + '" y="' + Y(99.1) + '" text-anchor="middle" font-size="21" letter-spacing="2" fill="#ff9db0" font-family="Jost,sans-serif" font-weight="700">◀ ' + bName + '</text>';
+  s += '<text x="' + X(70) + '" y="' + Y(99.1) + '" text-anchor="middle" font-size="21" letter-spacing="2" fill="#fff3d6" font-family="Jost,sans-serif" font-weight="700">' + cName + ' ▶</text>';
+  /* bear-off tray */
+  s += '<rect x="' + X(90.9) + '" y="' + Y(3.4) + '" width="' + X(7.4) + '" height="' + Y(93.2) + '"'
+     + ' rx="12" fill="url(#trayG)" stroke="rgba(255,233,168,.75)" stroke-width="3"/>';
+  s += '<line x1="' + X(90.9) + '" y1="' + Y(50) + '" x2="' + X(98.3) + '" y2="' + Y(50) + '" stroke="rgba(255,233,168,.45)" stroke-width="3"/>';
+  s += '<text x="' + X(TRAY_X) + '" y="' + Y(47.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.75)" font-family="Jost,sans-serif" font-weight="600">OFF</text>';
+  s += '<text x="' + X(TRAY_X) + '" y="' + Y(55.5) + '" text-anchor="middle" font-size="25" letter-spacing="3" fill="rgba(255,233,168,.85)" font-family="Jost,sans-serif" font-weight="600">OFF</text>';
+  /* reserve tray (left): burgundy top, ivory bottom — distinct from the bar */
+  s += '<rect x="' + X(0.8) + '" y="' + Y(3.4) + '" width="' + X(7.9) + '" height="' + Y(93.2) + '"'
+     + ' rx="12" fill="url(#trayG)" stroke="rgba(255,233,168,.75)" stroke-width="3"/>';
+  s += '<line x1="' + X(0.8) + '" y1="' + Y(50) + '" x2="' + X(8.7) + '" y2="' + Y(50) + '" stroke="rgba(255,233,168,.45)" stroke-width="3"/>';
+  s += '<text x="' + X(HAND_X) + '" y="' + Y(47.5) + '" text-anchor="middle" font-size="19" letter-spacing="1" fill="rgba(255,233,168,.9)" font-family="Jost,sans-serif" font-weight="700">RESERVE</text>';
+  s += '<text x="' + X(HAND_X) + '" y="' + Y(55.5) + '" text-anchor="middle" font-size="19" letter-spacing="1" fill="rgba(255,233,168,.9)" font-family="Jost,sans-serif" font-weight="700">RESERVE</text>';
+  $("boardSvg").innerHTML = s;
+}
+
+/* ================= rendering ================= */
+var bannerTurn = "ben";
+function setBanner(text, kind){   /* kind: ben | heidi | acey */
+  $("bannerText").textContent = text;
+  $("bannerIcon").textContent = kind === "heidi" ? "♛" : kind === "acey" ? "♛" : "🎲";
+  var b = $("turnBanner");
+  b.classList.toggle("heidi", kind === "heidi");
+  b.classList.toggle("acey", kind === "acey");
+  var turn = kind === "heidi" ? "heidi" : "ben";
+  if (turn !== bannerTurn){
+    bannerTurn = turn;
+    b.classList.remove("sweep");
+    void b.offsetWidth;
+    b.classList.add("sweep");
+  }
+  var wrap = $("boardWrap");
+  wrap.classList.toggle("turn-ben", turn === "ben" && phase !== "over");
+  wrap.classList.toggle("turn-heidi", turn === "heidi" && phase !== "over");
+}
+function setStatus(html){ $("statusText").innerHTML = html; }
+
+function checkerEl(player, pos, z, badge, small){
+  var d = document.createElement("div");
+  d.className = "checker " + (player === CREAM ? "cream" : "burg") + (small ? " small" : "");
+  d.style.left = pos.x + "%"; d.style.top = pos.y + "%";
+  d.style.zIndex = z;
+  d.textContent = "♛";
+  if (badge){
+    var b = document.createElement("div");
+    b.className = "count-badge"; b.textContent = badge;
+    d.appendChild(b);
+  }
+  return d;
+}
+function topStackIndex(s, loc, player){
+  if (loc === "bar") return Math.max(Math.min(barOf(s,player),4) - 1, 0);
+  if (loc === "off") return Math.max(offOf(s,player) - 1, 0);
+  if (loc === "hand") return Math.max(handOf(s,player) - 1, 0);
+  return Math.max(Math.min(Math.abs(s.pts[loc]),5) - 1, 0);
+}
+function renderCheckers(s){
+  var layer = $("checkerLayer");
+  layer.innerHTML = "";
+  var i, c, player, n, k, shown;
+  for (i=0;i<24;i++){
+    c = s.pts[i]; if (!c) continue;
+    player = c > 0 ? CREAM : BURG; n = Math.abs(c); shown = Math.min(n,5);
+    for (k=0;k<shown;k++){
+      var el = checkerEl(player, pointPos(i,k), 10 + k, (k === shown-1 && n > 5) ? String(n) : null, false);
+      if (player === turnPlayer && selected === i && k === shown-1 && phase === "moving") el.classList.add("lifted");
+      layer.appendChild(el);
+    }
+  }
+  [["cream", s.barC], ["burg", s.barB]].forEach(function(pair){
+    shown = Math.min(pair[1],4);
+    for (k=0;k<shown;k++){
+      var el = checkerEl(pair[0], barPos(pair[0],k), 16 + k,
+        (k === shown-1 && pair[1] > 4) ? String(pair[1]) : null, true);
+      if (pair[0] === turnPlayer && selected === "bar" && k === shown-1 && phase === "moving") el.classList.add("lifted");
+      layer.appendChild(el);
+    }
+  });
+  [["cream", s.handC], ["burg", s.handB]].forEach(function(pair){
+    for (k=0;k<pair[1];k++){
+      var hel = checkerEl(pair[0], handPos(pair[0],k), 8 + k, null, false);
+      if (pair[0] === turnPlayer && selected === "hand" && k === pair[1]-1 && phase === "moving") hel.classList.add("lifted");
+      layer.appendChild(hel);
+    }
+    if (pair[1] > 0){
+      var htag = document.createElement("div");
+      htag.className = "count-badge";
+      htag.style.position = "absolute"; htag.style.right = "auto";
+      htag.style.left = "6.1%";
+      htag.style.top = (pair[0] === CREAM ? 52.2 : 43.2) + "%";
+      htag.style.fontSize = "1.6cqw"; htag.style.zIndex = "40";
+      htag.textContent = pair[1];
+      layer.appendChild(htag);
+    }
+  });
+  [["cream", s.offC], ["burg", s.offB]].forEach(function(pair){
+    for (k=0;k<pair[1];k++){
+      layer.appendChild(checkerEl(pair[0], offPos(pair[0],k), 8 + k, null, true));
+    }
+    if (pair[1] > 0){
+      var tag = document.createElement("div");
+      tag.className = "count-badge";
+      var p = offPos(pair[0], pair[1]-1);
+      tag.style.position = "absolute"; tag.style.right = "auto";
+      tag.style.left = (p.x + 2.6) + "%"; tag.style.top = (p.y - 3.4) + "%";
+      tag.style.fontSize = "1.5cqw"; tag.style.zIndex = "40";
+      tag.textContent = pair[1];
+      layer.appendChild(tag);
+    }
+  });
+}
+function renderNumbers(){
+  var layer = $("numLayer");
+  layer.innerHTML = "";
+  if (!settings.nums) return;
+  for (var i=0;i<24;i++){
+    var d = document.createElement("div");
+    d.className = "point-num"; d.textContent = String(i + 1);
+    d.style.left = colX(colOf(i)) + "%";
+    d.style.top = (isTop(i) ? 1.9 : 98.1) + "%";
+    layer.appendChild(d);
+  }
+}
+function currentLegal(){
+  if (phase !== "moving") return [];
+  return legalFirstMoves(state, turnPlayer, movesLeft);
+}
+/* destinations from a source, including two-dice combined targets */
+function destinationsFrom(src){
+  var out = [], seen = {};
+  currentLegal().filter(function(m){ return m.from === src; }).forEach(function(m){
+    var k = String(m.to);
+    if (!seen[k]){ seen[k] = true; out.push({ to:m.to, label:String(m.die), seq:[m], combined:false }); }
+  });
+  if (movesLeft.length >= 2){
+    /* same checker using two dice, when that lies on a maximal sequence */
+    var maxUsable = makeMaxUsable(turnPlayer);
+    var total = maxUsable(cloneState(state), movesLeft.slice());
+    currentLegal().filter(function(m){ return m.from === src && m.to !== "off"; }).forEach(function(m1){
+      var s1 = cloneState(state); applyMove(s1, turnPlayer, m1);
+      var rem1 = movesLeft.slice(); rem1.splice(rem1.indexOf(m1.die), 1);
+      var tried = {};
+      rem1.forEach(function(d2){
+        if (tried[d2]) return; tried[d2] = true;
+        genMoves(s1, turnPlayer, d2).filter(function(m2){ return m2.from === m1.to; }).forEach(function(m2){
+          var s2 = cloneState(s1); applyMove(s2, turnPlayer, m2);
+          var rem2 = rem1.slice(); rem2.splice(rem2.indexOf(d2), 1);
+          if (2 + maxUsable(s2, rem2) !== total) return;
+          var k = "c" + String(m2.to);
+          if (seen[k] || seen[String(m2.to)]) return;
+          seen[k] = true;
+          out.push({ to:m2.to, label:m1.die + "+" + m2.die, seq:[m1,m2], combined:true });
+        });
+      });
+    });
+  }
+  return out;
+}
+function ringEl(pos, cls, label){
+  var d = document.createElement("div");
+  d.className = "ring " + cls;
+  d.style.left = pos.x + "%"; d.style.top = pos.y + "%";
+  if (label){
+    var t = document.createElement("span");
+    t.className = "die-tag"; t.textContent = label;
+    d.appendChild(t);
+  }
+  return d;
+}
+function renderMarkers(){
+  var layer = $("markerLayer");
+  layer.innerHTML = "";
+  $("bearOffBtn").classList.add("hidden");
+  /* last-move rings persist through the opponent's thinking */
+  if (lastMove){
+    var fp = posOf(lastMove.from, lastMove.player, topStackIndex(state, lastMove.from, lastMove.player));
+    var tp = posOf(lastMove.to, lastMove.player, topStackIndex(state, lastMove.to, lastMove.player));
+    layer.appendChild(ringEl(fp, "lastmove"));
+    layer.appendChild(ringEl(tp, "lastmove"));
+  }
+  if (phase !== "moving" || busy) return;
+  var legal = currentLegal(), seen = {};
+  var focus = dragSrc !== null ? dragSrc : selected;
+  if (legal.some(function(m){ return m.to === "off"; }))
+    $("bearOffBtn").classList.remove("hidden");
+  legal.forEach(function(m){
+    if (seen[m.from]) return; seen[m.from] = true;
+    var pos = posOf(m.from, turnPlayer, topStackIndex(state, m.from, turnPlayer));
+    var cls = "src" + (focus !== null && focus !== m.from ? " faint" : "")
+      + (hintMove && hintMove.from === m.from ? " hintmark" : "");
+    layer.appendChild(ringEl(pos, cls));
+  });
+  if (focus !== null){
+    destinationsFrom(focus).forEach(function(d){
+      if (d.to === "off") return;
+      var pos = pointPos(d.to, Math.min(Math.abs(state.pts[d.to]),4));
+      var cls = "dest" + (d.combined ? " combined" : "")
+        + (hintMove && hintMove.from === focus && hintMove.to === d.to ? " hintmark" : "");
+      layer.appendChild(ringEl(pos, cls, d.label));
+    });
+  }
+}
+var PIP_MAP = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+function paintDie(el, value, cls){
+  el.className = "die" + (cls ? " " + cls : "") + (value === 0 ? " blank" : "");
+  el.setAttribute("aria-label", "Die showing " + value);
+  if (!el.children.length){
+    for (var i=0;i<9;i++){
+      var p = document.createElement("span");
+      p.className = "pip";
+      el.appendChild(p);
+    }
+  }
+  var on = PIP_MAP[value] || [];
+  for (var j=0;j<9;j++) el.children[j].classList.toggle("on", on.indexOf(j) >= 0);
+}
+function renderDice(){
+  var tray = $("diceTray"), a = $("dieA"), b = $("dieB"), badge = $("movesBadge");
+  var heidiSide = turnPlayer === BURG && phase !== "opening";
+  tray.classList.toggle("heidi-side", heidiSide);
+  tray.classList.toggle("roll-ready", (phase === "awaitRoll" || phase === "opening") && !busy);
+  badge.classList.add("hidden");
+  if (diceIdle){
+    paintDie(a, 0, "idle"); paintDie(b, 0, "idle");
+  } else if (dice[0] === dice[1]){
+    var segActive = phase === "moving" || phase === "cpu";
+    paintDie(a, dice[0], segActive && movesLeft.length <= 2 ? "used" : segActive ? "" : "idle");
+    paintDie(b, dice[1], segActive && movesLeft.length === 0 ? "used" : segActive ? "" : "idle");
+    if (movesLeft.length > 0 && (phase === "moving" || phase === "cpu")){
+      badge.textContent = "×" + movesLeft.length;
+      badge.classList.remove("hidden");
+    }
+  } else {
+    /* remaining dice first, in play order; spent dice dim behind them */
+    var order = movesLeft.concat(usedDice);
+    if (order.length < 2) order = dice.slice();
+    paintDie(a, order[0], movesLeft.indexOf(order[0]) < 0 || usedDice.length >= 1 && movesLeft.length < 2 && order[0] === usedDice[0] ? "used" : "");
+    paintDie(b, order[1], movesLeft.length === 0 || (movesLeft.length === 1 && order[1] === usedDice[0]) ? "used" : "");
+    if (phase === "awaitRoll" || phase === "over" || phase === "opening" || phase === "picking"){ paintDie(a, dice[0], "idle"); paintDie(b, dice[1], "idle"); }
+  }
+  var canSwap = phase === "moving" && !busy && movesLeft.length === 2 && movesLeft[0] !== movesLeft[1];
+  var note = $("diceNote");
+  if ((phase === "awaitRoll" || phase === "opening") && !busy){
+    note.textContent = phase === "opening" ? "Tap for opening roll" : bonusRoll ? "Bonus — tap to roll again" : "Tap to roll";
+    note.classList.remove("hidden");
+  }
+  else if (canSwap){ note.textContent = "Tap dice to swap"; note.classList.remove("hidden"); }
+  else note.classList.add("hidden");
+  var rolled = $("rolledText");
+  if (!diceIdle && phase !== "opening"){
+    rolled.textContent = "ROLLED " + dice[0] + " + " + dice[1];
+    rolled.classList.remove("hidden");
+  } else rolled.classList.add("hidden");
+  var chips = $("moveChips");
+  chips.innerHTML = '<span class="lbl">Moves</span>';
+  if ((phase === "moving" || phase === "cpu") && (movesLeft.length || usedDice.length)){
+    chips.classList.remove("hidden");
+    movesLeft.forEach(function(d){
+      var c = document.createElement("span");
+      c.className = "chip-die live"; c.textContent = d; c.title = "Unused die";
+      chips.appendChild(c);
+    });
+    usedDice.forEach(function(d){
+      var c = document.createElement("span");
+      c.className = "chip-die used"; c.textContent = d; c.title = "Used die";
+      chips.appendChild(c);
+    });
+  } else chips.classList.add("hidden");
+}
+function renderCards(){
+  $("nameBen").textContent = nameOf(CREAM) + (settings.mode === "cpu" ? " · You" : "") + " · " + colorOf(CREAM);
+  $("nameHeidi").textContent = nameOf(BURG) + (settings.mode === "cpu" ? " · Computer" : "") + " · " + colorOf(BURG);
+  $("subBen").innerHTML = "Pips <b>" + pipCount(state,CREAM) + "</b> · Reserve <b>" + state.handC + "</b> · Off <b>" + state.offC + "</b> · Games <b>" + wins.cream + "</b>";
+  $("subHeidi").innerHTML = "Pips <b>" + pipCount(state,BURG) + "</b> · Reserve <b>" + state.handB + "</b> · Off <b>" + state.offB + "</b> · Games <b>" + wins.burg + "</b>";
+  var creamActive = phase !== "over" && (phase === "opening" || turnPlayer === CREAM);
+  var burgActive = phase !== "over" && phase !== "opening" && turnPlayer === BURG;
+  $("cardBen").classList.toggle("active", creamActive);
+  $("cardBen").classList.toggle("inactive", !creamActive);
+  $("cardHeidi").classList.toggle("active", burgActive);
+  $("cardHeidi").classList.toggle("inactive", !burgActive);
+}
+function renderControls(){
+  var roll = $("rollBtn");
+  roll.classList.remove("ready");
+  if (phase === "opening"){
+    roll.textContent = "🎲 OPENING ROLL";
+    roll.disabled = busy;
+    if (!busy) roll.classList.add("ready");
+  } else if (phase === "awaitRoll"){
+    roll.textContent = bonusRoll ? "🎲 BONUS ROLL" : "🎲 ROLL DICE";
+    roll.disabled = busy;
+    if (!busy) roll.classList.add("ready");
+  } else if (phase === "picking"){
+    roll.textContent = "♛ NAME YOUR DOUBLE";
+    roll.disabled = true;
+  } else if (phase === "moving"){
+    roll.textContent = "⇄ SWAP DICE";
+    roll.disabled = busy || !(movesLeft.length === 2 && movesLeft[0] !== movesLeft[1]);
+  } else if (phase === "cpu"){
+    roll.textContent = "♛ " + nameOf(BURG).toUpperCase() + "'S TURN";
+    roll.disabled = true;
+  } else {
+    roll.textContent = "♛ GAME OVER";
+    roll.disabled = true;
+  }
+  $("endTurnBtn").disabled = phase !== "turnDone" || busy;
+  $("undoBtn").disabled = !(phase === "moving" && undoStack.length && !busy);
+  $("hintBtn").disabled = !(phase === "moving" && !busy);
+  $("resignBtn").disabled = phase === "over" || phase === "cpu" || busy;
+  $("controls").classList.toggle("dimmed", phase === "cpu");
+}
+function renderRollHistory(){
+  var el = $("rollHist");
+  if (!rollHistory.length){
+    el.textContent = "Rolls will appear here — every throw, on the record.";
+    return;
+  }
+  el.innerHTML = "Rolls: " + rollHistory.slice(-6).map(function(r){
+    return "<b>" + r.who + "</b> " + (r.label ? r.label + " " : "") + r.dice[0] + "–" + r.dice[1];
+  }).join(" · ");
+}
+function renderAceySteps(){
+  var box = $("aceySteps");
+  box.classList.toggle("show", aceyStage >= 0 && phase !== "over");
+  Array.prototype.forEach.call(box.children, function(el, i){
+    el.classList.toggle("on", i === aceyStage);
+    el.classList.toggle("done", i < aceyStage);
+  });
+}
+function renderAll(s){
+  renderCheckers(s || state);
+  renderNumbers(); renderMarkers(); renderDice(); renderCards(); renderControls(); renderAceySteps();
+}
+
+/* ================= move animation ================= */
+function animateChecker(player, fromPos, toPos, dur, small){
+  return new Promise(function(resolve){
+    var wrap = $("boardWrap"), rect = wrap.getBoundingClientRect();
+    var el = checkerEl(player, fromPos, 45, null, small);
+    wrap.appendChild(el);
+    if (reducedMotion()){ el.remove(); resolve(); return; }
+    var dx = (toPos.x - fromPos.x) / 100 * rect.width;
+    var dy = (toPos.y - fromPos.y) / 100 * rect.height;
+    var lift = Math.min(rect.height * 0.06, 26 + Math.hypot(dx,dy) * 0.08);
+    var anim = el.animate([
+      { transform:"translate(-50%,-50%) scale(1)" },
+      { transform:"translate(calc(-50% + " + (dx/2) + "px), calc(-50% + " + (dy/2 - lift) + "px)) scale(1.09)", offset:0.52 },
+      { transform:"translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(1)" }
+    ], { duration: dur, easing:"cubic-bezier(.32,.72,.35,1)" });
+    var done = false;
+    function finish(){ if (!done){ done = true; el.remove(); resolve(); } }
+    anim.onfinish = finish;
+    setTimeout(finish, dur + 200);
+  });
+}
+async function animateMove(player, m){
+  var dur = Math.round(230 * speedMul());
+  var fromPos = posOf(m.from, player, topStackIndex(state, m.from, player));
+  var toStack = m.to === "off" ? offOf(state,player)
+    : Math.min(Math.abs(state.pts[m.to]) - (m.hit ? 1 : 0), 4);
+  var toPos = posOf(m.to, player, Math.max(toStack,0));
+  /* hide the travelling checker (and, on a hit, keep the blot in place) */
+  var visual = cloneState(state);
+  if (m.from === "bar"){ if (player===CREAM) visual.barC--; else visual.barB--; }
+  else if (m.from === "hand"){ if (player===CREAM) visual.handC--; else visual.handB--; }
+  else visual.pts[m.from] -= signOf(player);
+  renderCheckers(visual);
+  await animateChecker(player, fromPos, toPos, dur, m.from === "bar" || m.to === "off");
+  if (m.hit){
+    sfx.knock();
+    var burst = document.createElement("div");
+    burst.className = "burst";
+    burst.style.left = toPos.x + "%"; burst.style.top = toPos.y + "%";
+    $("boardWrap").appendChild(burst);
+    setTimeout(function(){ burst.remove(); }, 500);
+    if (navigator.vibrate) navigator.vibrate(18);
+    /* the blot is knocked to the bar */
+    var blotPlayer = oppOf(player);
+    var blotVisual = cloneState(visual);
+    blotVisual.pts[m.to] = 0;
+    renderCheckers(blotVisual);
+    var barTarget = barPos(blotPlayer, Math.min(barOf(state,blotPlayer),3));
+    await animateChecker(blotPlayer, toPos, barTarget, Math.round(250 * speedMul()), true);
+  } else if (m.to === "off"){
+    sfx.thud();
+  } else {
+    sfx.clack();
+  }
+}
+function describeMove(player, m){
+  var who = (settings.mode === "cpu" && player === CREAM) ? "You" : nameOf(player);
+  var to = m.to === "off" ? "off the board" : String(m.to + 1);
+  var txt;
+  if (m.from === "hand") txt = who + " entered from reserve → " + to;
+  else if (m.from === "bar") txt = who + " came in off the bar → " + to;
+  else txt = who + " moved " + (m.from + 1) + " → " + to;
+  if (m.hit) txt += " — " + nameOf(player) + " sent " + nameOf(oppOf(player)) + " to the bar!";
+  else if (m.to === "off") txt += ". One home.";
+  else txt += ".";
+  return txt;
+}
+
+/* ================= turn flow ================= */
+function isAcey(d){ return (d[0]===1 && d[1]===2) || (d[0]===2 && d[1]===1); }
+function recordRoll(who, pair, label){
+  rollHistory.push({ who:who, dice:pair.slice(), label:label || "" });
+  renderRollHistory();
+}
+function tumbleDice(finalPair){
+  return new Promise(function(resolve){
+    var tray = $("diceTray");
+    tray.classList.add("tumbling");
+    tray.classList.remove("roll-ready");
+    sfx.dice();
+    diceIdle = false;
+    var iv = setInterval(function(){
+      paintDie($("dieA"), rand(6), ""); paintDie($("dieB"), rand(6), "");
+    }, 70);
+    paintDie($("dieA"), rand(6), ""); paintDie($("dieB"), rand(6), "");
+    setTimeout(function(){
+      clearInterval(iv);
+      tray.classList.remove("tumbling");
+      dice = finalPair.slice();
+      paintDie($("dieA"), dice[0], ""); paintDie($("dieB"), dice[1], "");
+      resolve();
+    }, Math.round(380 * speedMul()));
+  });
+}
+/* set up one dice segment (a roll, or a named double) and announce it */
+function setupSegment(player, pair, kind){
+  dice = pair.slice();
+  diceIdle = false;
+  rollKind = kind;
+  turnPlayer = player;
+  movesLeft = pair[0] === pair[1] ? [pair[0],pair[0],pair[0],pair[0]] : pair.slice();
+  usedDice = [];
+  undoStack = []; selected = null; hintMove = null;
+  var yours = settings.mode === "cpu" && player === CREAM;
+  if (kind === "acey"){
+    aceyStage = 1; segmentFromBonus = false;
+    setBanner("ACEY DEUCEY! " + (yours ? "YOU" : nameOf(player).toUpperCase()) + " ROLLED 1 + 2 — PLAY 1 & 2", "acey");
+    sfx.acey();
+    heidiLine(player === CREAM ? LINES.heAcey : LINES.sheAcey, true);
+  } else if (kind === "doubles"){
+    if (!segmentFromBonus) aceyStage = -1;
+    setBanner(turnLabel(player) + " — DOUBLES " + pair[0] + "s ×4", bannerKind(player));
+    heidiLine(player === CREAM ? LINES.heDoubles : LINES.sheDoubles, false);
+  } else if (kind === "named"){
+    aceyStage = 3;
+    setBanner(turnLabel(player) + " — CHOSEN DOUBLES " + pair[0] + "s ×4", bannerKind(player));
+  } else {
+    if (!segmentFromBonus) aceyStage = -1;
+    setBanner(turnLabel(player) + " — ROLLED " + pair[0] + " + " + pair[1], bannerKind(player));
+  }
+  var maxUsed = maxUsableDice(state, player, movesLeft);
+  renderAll();
+  return { maxUsed: maxUsed, total: movesLeft.length };
+}
+async function doRoll(player){
+  busy = true; renderControls(); renderMarkers(); renderDice();
+  var pair = [rand(6), rand(6)];
+  await tumbleDice(pair);
+  busy = false;
+  var kind = isAcey(pair) ? "acey" : pair[0] === pair[1] ? "doubles" : "normal";
+  recordRoll(nameOf(player), pair, "");
+  return setupSegment(player, pair, kind);
+}
+function scheduleAutoRoll(){
+  if (!settings.autoRoll) return;
+  setTimeout(function(){
+    if (busy) return;
+    if (phase === "awaitRoll") rollHuman();
+    else if (phase === "opening") openingRoll();
+  }, Math.round(700 * speedMul()));
+}
+async function openingRoll(){
+  if (phase !== "opening" || busy) return;
+  ensureAudio();
+  var gen = gameGen;
+  busy = true; renderControls(); renderDice();
+  var creamDie = rand(6), burgDie = rand(6);
+  await tumbleDice([creamDie, burgDie]);
+  busy = false;
+  if (gen !== gameGen) return;
+  if (creamDie === burgDie){
+    recordRoll("Opening", [creamDie, burgDie], "tie");
+    setBanner("OPENING TIED " + creamDie + "–" + burgDie + " — ROLL AGAIN", "ben");
+    setStatus("Both threw <b>" + creamDie + "</b>. Ties re-roll — tap to throw again.");
+    heidiLine(LINES.openingTie, true);
+    renderAll();
+    scheduleAutoRoll();
+    return;
+  }
+  var winner = creamDie > burgDie ? CREAM : BURG;
+  recordRoll("Opening", [creamDie, burgDie], nameOf(winner) + " first");
+  turnPlayer = winner;
+  bonusRoll = false; segmentFromBonus = false; aceyStage = -1;
+  var scoreLine = nameOf(CREAM) + " threw <b>" + creamDie + "</b>, " + nameOf(BURG) + " <b>" + burgDie + "</b>. ";
+  if (isCpu(winner)){
+    heidiLine(LINES.openingHeidi, true);
+    setStatus(scoreLine + nameOf(BURG) + " plays first with a fresh roll — all checkers begin on the board.");
+    renderAll();
+    await wait(900);
+    if (gen === gameGen) cpuTurn();
+  } else {
+    phase = "awaitRoll";
+    if (winner === CREAM && settings.mode === "cpu") heidiLine(LINES.openingBen, true);
+    setBanner(turnLabel(winner) + " — TAP TO ROLL", bannerKind(winner));
+    setStatus(scoreLine + nameOf(winner) + " plays first: tap to roll two fresh dice. All checkers start on the board.");
+    renderAll();
+    scheduleAutoRoll();
+  }
+}
+function matchNeeded(){ return matchLength === 1 ? 1 : matchLength === 3 ? 2 : 3; }
+function matchLineText(){
+  var label = matchLength === 1 ? "Single game" : "Best of " + matchLength;
+  return label + " — " + nameOf(CREAM) + " " + wins.cream + " · " + nameOf(BURG) + " " + wins.burg + " game" +
+    ((wins.cream + wins.burg) === 1 ? "" : "s") + " won.";
+}
+function endGame(winner, detail){
+  phase = "over"; selected = null; dragSrc = null; hintMove = null; movesLeft = []; tapQueue = [];
+  bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
+  $("pickerOverlay").classList.add("hidden");
+  wins[winner]++;
+  matchOver = wins[winner] >= matchNeeded();
+  var confettiCount = matchOver && matchLength > 1 ? 64 : 40;
+  $("winTitle").textContent = nameOf(winner) + " Wins" + (matchOver && matchLength > 1 ? " the Match" : "") + "! ♛";
+  $("winSub").textContent = detail + " " + matchLineText() +
+    (matchOver && matchLength > 1 ? " Match decided — play again to start a fresh match." :
+     matchLength > 1 ? " First to " + matchNeeded() + " games takes the match." : "");
+  $("playAgainBtn").textContent = matchOver && matchLength > 1 ? "New Match" : "Rematch";
+  setBanner(nameOf(winner).toUpperCase() + (matchOver && matchLength > 1 ? " WINS THE MATCH" : " WINS") + "! ♛",
+    winner === CREAM ? "acey" : "heidi");
+  if (settings.mode === "cpu"){
+    if (winner === CREAM){ sfx.win(); heidiLine(LINES.heWins, true); }
+    else { sfx.lose(); heidiLine(LINES.sheWins, true); }
+  } else sfx.win();
+  setStatus("Game over. " + matchLineText());
+  renderAll();
+  setTimeout(function(){
+    var overlay = $("winOverlay");
+    overlay.classList.remove("hidden");
+    if (!reducedMotion()){
+      var colors = ["#ffe9a8","#e3bc5e","#c12747","#fff3d6"];
+      for (var i=0;i<confettiCount;i++){
+        var c = document.createElement("div");
+        c.className = "confetti";
+        c.style.left = (Math.random()*100) + "%";
+        c.style.background = colors[i % colors.length];
+        c.style.animationDuration = (1.6 + Math.random()*1.6) + "s";
+        c.style.animationDelay = (Math.random()*0.7) + "s";
+        overlay.appendChild(c);
+        (function(el){ setTimeout(function(){ el.remove(); }, 4200); })(c);
+      }
+    }
+  }, Math.round(550 * speedMul()));
+}
+function checkWin(player){
+  if (offOf(state, player) < 15) return false;
+  endGame(player, nameOf(player) + " bore off all 15 checkers.");
+  return true;
+}
+/* a human segment finished: acey picker, bonus roll, or pass the turn.
+   Ben's rules: doubles earn a bonus roll; the acey-deucey bonus is
+   unconditional — blocked 1/2 numbers and partial named doubles still
+   proceed to choose-doubles / bonus roll. */
+async function finishBlockedHumanTurn(){
+  segmentFromBonus = false; aceyStage = -1; phase = "turnDone"; movesLeft = []; usedDice = [];
+  setBanner(turnLabel(turnPlayer) + " — NO LEGAL MOVES", bannerKind(turnPlayer));
+  setStatus("No legal moves. Press <b>End Turn</b> when ready."); renderAll();
+}
+function finishHumanSegment(){
+  var gen = gameGen, player = turnPlayer;
+  selected = null; dragSrc = null; hintMove = null; tapQueue = [];
+  if (rollKind === "acey"){ openPicker(); return; }
+  if (rollKind === "named" || rollKind === "doubles"){
+    phase = "awaitRoll"; bonusRoll = true; segmentFromBonus = true; aceyStage = 4;
+    movesLeft = []; usedDice = [];
+    setBanner(turnLabel(player) + " — BONUS ROLL", "acey");
+    setStatus("Doubles resolved — bonus roll for " + nameOf(player) + ". Tap to roll again.");
+    renderAll(); scheduleAutoRoll();
+    return;
+  }
+  segmentFromBonus = false; aceyStage = -1;
+  phase = "turnDone"; movesLeft = []; usedDice = [];
+  setBanner(turnLabel(player) + " — END TURN WHEN READY", bannerKind(player));
+  setStatus("Moves complete. Press <b>End Turn</b> to pass play."); renderAll();
+}
+function passTurn(next){
+  selected = null; dragSrc = null; hintMove = null; movesLeft = []; usedDice = [];
+  undoStack = []; tapQueue = []; bonusRoll = false;
+  turnPlayer = next;
+  if (isCpu(next)){ cpuTurn(); return; }
+  phase = "awaitRoll";
+  setBanner(turnLabel(next) + " — TAP TO ROLL", bannerKind(next));
+  setStatus(settings.mode === "2p"
+    ? "Pass the device — " + nameOf(next) + " (" + colorOf(next) + ") to roll."
+    : (settings.autoRoll ? "Your roll, " + nameOf(next) + "…" : "Your roll, " + nameOf(next) + ". Tap the dice, the board, or Roll."));
+  renderAll();
+  scheduleAutoRoll();
+}
+async function rollHuman(){
+  if (phase === "opening"){ openingRoll(); return; }
+  if (phase !== "awaitRoll" || busy) return;
+  ensureAudio();
+  var gen = gameGen, player = turnPlayer;
+  phase = "moving"; undoStack = []; selected = null; hintMove = null; tapQueue = [];
+  renderAll();
+  var info = await doRoll(player);
+  if (gen !== gameGen) return;
+  bonusRoll = false;
+  if (info.maxUsed === 0){
+    if (rollKind === "normal"){
+      setStatus("<b>" + nameOf(player) + "</b> rolled " + dice[0] + " + " + dice[1] + " — no legal moves. Turn passes.");
+      if (player === CREAM) heidiLine(LINES.heNoMove, true);
+    } else if (rollKind === "doubles"){
+      setStatus("Doubles " + dice[0] + "s are completely blocked — turn forfeited.");
+    } else {
+      setStatus("Acey-deucey, but neither the 1 nor the 2 can be played — the bonus still stands: choose doubles next.");
+      heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
+    }
+    renderAll();
+    await wait(1250);
+    if (gen === gameGen && info.maxUsed === 0 && rollKind === "doubles") finishBlockedHumanTurn();
+    else if (gen === gameGen) finishHumanSegment();
+    return;
+  }
+  if (await maybeAutoBearOff()) return;
+  setStatus("Rolled <b>" + dice[0] + (dice[0] === dice[1] ? "s ×4" : " + " + dice[1]) + "</b>" +
+    (info.maxUsed < info.total ? " — only " + info.maxUsed + " of those moves can be played" : "") +
+    (barOf(state,player) > 0 ? " — on the bar: re-enter before anything else." :
+     handOf(state,player) > 0 ? " — reserve first: tap the reserve tray to enter (a blocked entry die may move a board checker)." :
+     " — tap a glowing checker and it moves."));
+  renderAll();
+  while (tapQueue.length && phase === "moving" && !busy){
+    if (autoMoveFrom(tapQueue.shift())) break;
+  }
+}
+/* forced bear-off plays itself, briskly */
+async function maybeAutoBearOff(){
+  while (phase === "moving" && movesLeft.length){
+    var legal = currentLegal();
+    if (legal.length !== 1 || legal[0].to !== "off") return false;
+    setStatus("Bearing off — that one's forced.");
+    await wait(300);
+    var ended = await executeMoves([legal[0]], true);
+    if (ended) return true;
+  }
+  return phase !== "moving";
+}
+/* execute 1 move (tap/drag) or 2 (combined); returns true if the segment ended */
+async function executeMoves(seq, isAuto){
+  var gen = gameGen, player = turnPlayer;
+  busy = true; hintMove = null; selected = null; dragSrc = null;
+  if (!isAuto) undoStack.push({ state: cloneState(state), movesLeft: movesLeft.slice(), usedDice: usedDice.slice(), lastMove: lastMove });
+  renderMarkers(); renderControls(); renderDice();
+  var wasOff = offOf(state,player), hitAny = false, lastDesc = "";
+  for (var i=0;i<seq.length;i++){
+    var m = seq[i];
+    await animateMove(player, m);
+    if (gen !== gameGen) return true;
+    applyMove(state, player, m);
+    movesLeft.splice(movesLeft.indexOf(m.die), 1);
+    usedDice.push(m.die);
+    lastMove = { from:m.from, to:m.to, player:player };
+    if (m.hit) hitAny = true;
+    lastDesc = describeMove(player, m);
+    renderAll();
+  }
+  busy = false;
+  if (hitAny){
+    addSystem(nameOf(player) + " sent " + nameOf(oppOf(player)) + " to the bar!");
+    if (player === CREAM) heidiLine(LINES.heHits, false);
+  }
+  if (offOf(state,player) > 0 && wasOff === 0 && player === CREAM) heidiLine(LINES.heBears, false);
+  setStatus(lastDesc);
+  if (checkWin(player)) return true;
+  if (!movesLeft.length || maxUsableDice(state, player, movesLeft) === 0){
+    if (rollKind === "acey" && usedDice.length < 2)
+      heidiLine(player === CREAM ? LINES.heForfeit : LINES.sheForfeit, true);
+    if (rollKind === "named" && usedDice.length < 4)
+      heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
+    renderAll();
+    await wait(430);
+    if (gen === gameGen) finishHumanSegment();
+    return true;
+  }
+  if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
+  else if (rollKind === "named") setBanner(turnLabel(player) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(player));
+  else if (rollKind === "doubles") setBanner(turnLabel(player) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(player));
+  else setBanner(turnLabel(player) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(player));
+  renderAll();
+  if (await maybeAutoBearOff()) return true;
+  while (tapQueue.length && phase === "moving" && !busy){
+    var loc = tapQueue.shift();
+    if (autoMoveFrom(loc)) return false;
+  }
+  return false;
+}
+function autoMoveFrom(src){
+  var legal = currentLegal().filter(function(m){ return m.from === src; });
+  if (!legal.length) return false;
+  for (var i=0;i<movesLeft.length;i++){
+    var m = legal.filter(function(x){ return x.die === movesLeft[i]; })[0];
+    if (m){ executeMoves([m]); return true; }
+  }
+  executeMoves([legal[0]]);
+  return true;
+}
+/* ---- choose-doubles picker ---- */
+function buildPicker(){
+  var grid = $("pickerGrid");
+  grid.innerHTML = "";
+  for (var n=1;n<=6;n++){
+    (function(n){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pick-btn";
+      btn.setAttribute("aria-label", "Choose doubles " + n + "s");
+      var d1 = document.createElement("div"); paintDie(d1, n, "");
+      var d2 = document.createElement("div"); paintDie(d2, n, "");
+      btn.appendChild(d1); btn.appendChild(d2);
+      btn.addEventListener("click", function(){ pickNamed(n); });
+      grid.appendChild(btn);
+    })(n);
+  }
+}
+function openPicker(){
+  phase = "picking"; movesLeft = []; usedDice = []; undoStack = []; aceyStage = 2;
+  setBanner("ACEY DEUCEY — " + nameOf(turnPlayer).toUpperCase() + " CHOOSES DOUBLES", "acey");
+  $("pickerTitle").textContent = "ACEY DEUCEY!";
+  $("pickerSub").innerHTML = nameOf(turnPlayer) + " — the 1 and 2 are resolved. <b>Choose any doubles</b>, play four moves, then take a bonus roll.";
+  setStatus("Choose any doubles from 1–1 to 6–6.");
+  sfx.acey();
+  $("pickerOverlay").classList.remove("hidden");
+  renderAll();
+}
+async function pickNamed(n){
+  if (phase !== "picking") return;
+  ensureAudio();
+  var gen = gameGen, player = turnPlayer;
+  $("pickerOverlay").classList.add("hidden");
+  phase = "moving";
+  recordRoll(nameOf(player), [n,n], "chosen");
+  if (player === CREAM) heidiSay(pick([
+    "Double " + n + "s? Bold choice, Ben. Let's see them dance.",
+    "Choosing " + n + "s. I do love a man who knows what he wants.",
+    n + "s it is. Four moves — make them count, darling."
+  ]), true);
+  var info = setupSegment(player, [n,n], "named");
+  if (info.maxUsed === 0){
+    setStatus("Chosen doubles " + n + "s are blocked — turn forfeited.");
+    heidiLine(player === CREAM ? LINES.heNamedPartial : LINES.sheNamedPartial, true);
+    renderAll();
+    await wait(1200);
+    if (gen === gameGen) finishBlockedHumanTurn();
+    return;
+  }
+  setStatus("Chosen doubles <b>" + n + "s</b> ×4" +
+    (info.maxUsed < 4 ? " — only " + info.maxUsed + " can be played; bonus roll follows regardless" : " — play four, then bonus roll") +
+    ". Tap a glowing checker.");
+  renderAll();
+  if (await maybeAutoBearOff()) return;
+}
+/* ---- Heidi (computer) ---- */
+async function cpuTurn(){
+  var gen = gameGen;
+  phase = "cpu"; turnPlayer = BURG; selected = null; dragSrc = null; hintMove = null; bonusRoll = false;
+  setBanner(turnLabel(BURG), "heidi");
+  setStatus(nameOf(BURG) + " is studying the board… and you.");
+  renderAll();
+  await wait(620);
+  if (gen !== gameGen) return;
+  var info = await doRoll(BURG);
+  if (gen !== gameGen) return;
+  cpuPlayLoop(gen, info);
+}
+async function cpuPlayLoop(gen, info){
+  while (true){
+    if (info.maxUsed > 0){
+      var seq = chooseSequence(state, BURG, movesLeft);
+      if (seq){
+        await wait(340);
+        if (gen !== gameGen) return;
+        var wasOff = state.offB;
+        for (var i=0;i<seq.moves.length;i++){
+          var m = seq.moves[i];
+          busy = true; renderControls();
+          await animateMove(BURG, m);
+          if (gen !== gameGen) return;
+          applyMove(state, BURG, m);
+          movesLeft.splice(movesLeft.indexOf(m.die), 1);
+          usedDice.push(m.die);
+          lastMove = { from:m.from, to:m.to, player:BURG };
+          busy = false;
+          if (m.hit){
+            addSystem(nameOf(BURG) + " sent " + nameOf(CREAM) + " to the bar!");
+            heidiLine(LINES.sheHits, false);
+          }
+          setStatus(describeMove(BURG, m));
+          renderAll();
+          if (checkWin(BURG)) return;
+          await wait(190);
+          if (gen !== gameGen) return;
+        }
+        if (state.offB > 0 && wasOff === 0) heidiLine(LINES.sheBears, false);
+      }
+    } else if (rollKind === "normal"){
+      setStatus("<b>" + nameOf(BURG) + "</b> rolled " + dice[0] + " + " + dice[1] + " — no legal moves. Turn passes.");
+      heidiLine(LINES.sheNoMove, true);
+      renderAll();
+      await wait(1250);
+      if (gen !== gameGen) return;
+    } else if (rollKind === "doubles"){
+      setStatus(nameOf(BURG) + "'s doubles are completely blocked — no checker can move. Turn forfeited.");
+      renderAll();
+      await wait(1000);
+      if (gen !== gameGen) return;
+    } else if (rollKind === "acey"){
+      setStatus("Acey-deucey, but neither number can be played — her bonus still stands.");
+      heidiLine(LINES.sheForfeit, true);
+      renderAll();
+      await wait(1100);
+      if (gen !== gameGen) return;
+    } else if (rollKind === "named"){
+      setStatus("Her chosen doubles are completely blocked — turn forfeited.");
+      heidiLine(LINES.sheNamedPartial, true);
+      renderAll();
+      await wait(1000);
+      if (gen !== gameGen) return;
+    }
+    /* House rule: a completely blocked double forfeits the turn, no bonus roll. */
+    if (info.maxUsed === 0 && (rollKind === "doubles" || rollKind === "named")) break;
+    /* segment finished: choose doubles, bonus roll, or pass */
+    if (rollKind === "acey"){
+      if (usedDice.length < 2 && info.maxUsed > 0) heidiLine(LINES.sheForfeit, true);
+      aceyStage = 2;
+      setBanner("ACEY DEUCEY — " + nameOf(BURG).toUpperCase() + " CHOOSES DOUBLES", "acey");
+      setStatus("The 1 and 2 are resolved — " + nameOf(BURG) + " is choosing her doubles.");
+      renderAll();
+      await wait(950);
+      if (gen !== gameGen) return;
+      var n = chooseNamedDouble(state, BURG);
+      heidiSay(pick([
+        "I choose double " + n + "s. Four moves, darling — count them.",
+        "Double " + n + "s, please. The board asked for it.",
+        "Choosing " + n + "s. Try to keep up, Ben."
+      ]), true);
+      recordRoll(nameOf(BURG), [n,n], "chosen");
+      info = setupSegment(BURG, [n,n], "named");
+      await wait(520);
+      if (gen !== gameGen) return;
+      continue;
+    }
+    if (rollKind === "named" || rollKind === "doubles"){
+      if (rollKind === "named" && usedDice.length < 4 && info.maxUsed > 0) heidiLine(LINES.sheNamedPartial, true);
+      aceyStage = 4; segmentFromBonus = true;
+      setBanner(turnLabel(BURG) + " — BONUS ROLL", "acey");
+      setStatus("Four moves resolved — bonus roll for " + nameOf(BURG) + ".");
+      renderAll();
+      await wait(900);
+      if (gen !== gameGen) return;
+      info = await doRoll(BURG);
+      if (gen !== gameGen) return;
+      segmentFromBonus = rollKind === "acey" ? false : segmentFromBonus;
+      if (rollKind !== "acey"){ aceyStage = -1; segmentFromBonus = false; }
+      continue;
+    }
+    break;
+  }
+  segmentFromBonus = false; aceyStage = -1;
+  await wait(260);
+  if (gen !== gameGen) return;
+  passTurn(CREAM);
+}
+function newGame(greetKind){
+  var difficultyEl = document.getElementById("difficultySelect");
+  if(difficultyEl) settings.difficulty = difficultyEl.value;
+  gameGen++;
+  if (matchOver){ wins = { cream:0, burg:0 }; matchOver = false; }
+  state = openingState();
+  phase = "opening";
+  turnPlayer = CREAM;
+  dice = [1,2]; diceIdle = true; movesLeft = []; usedDice = [];
+  rollKind = "normal"; bonusRoll = false; aceyStage = -1; segmentFromBonus = false;
+  selected = null; dragSrc = null; hintMove = null; lastMove = null;
+  undoStack = []; tapQueue = []; busy = false;
+  $("winOverlay").classList.add("hidden");
+  $("pickerOverlay").classList.add("hidden");
+  gamesPlayed++;
+  setBanner("OPENING ROLL — TAP TO ROLL", "ben");
+  setStatus("Classic starting positions: all 30 checkers on the board. Opening roll: one die each, higher takes the first full turn. " + matchLineText());
+  renderAll();
+  if (greetKind && settings.mode === "cpu")
+    heidiLine(greetKind === "rematch" ? LINES.rematch : LINES.greet, true);
+  scheduleAutoRoll();
+}
+
+/* ================= board interaction: tap = move, drag = choose ================= */
+function boardPoint(e){
+  var rect = $("boardWrap").getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) / rect.width * 100,
+    y: (e.clientY - rect.top) / rect.height * 100,
+    px: e.clientX - rect.left, py: e.clientY - rect.top,
+    rect: rect
+  };
+}
+function locFromPoint(pt){
+  if (pt.x >= 90.4) return "off";
+  if (pt.x <= 9.1) return "hand";
+  if (Math.abs(pt.x - BAR_X) <= BAR_W / 2 + 0.6 && barOf(state,turnPlayer) > 0 && phase === "moving") return "bar";
+  var col = 0, best = 1e9, c;
+  for (c=0;c<12;c++){
+    var d = Math.abs(pt.x - colX(c));
+    if (d < best){ best = d; col = c; }
+  }
+  return pt.y < 50 ? 12 + col : 11 - col;
+}
+function isMovable(src){
+  return currentLegal().some(function(m){ return m.from === src; });
+}
+function swapDice(){
+  if (phase !== "moving" || busy) return;
+  if (!(movesLeft.length === 2 && movesLeft[0] !== movesLeft[1])) return;
+  movesLeft.reverse();
+  sfx.swap();
+  var tray = $("diceTray");
+  tray.classList.remove("swapping");
+  void tray.offsetWidth;
+  tray.classList.add("swapping");
+  setStatus("Dice swapped — the <b>" + movesLeft[0] + "</b> plays first now.");
+  renderDice(); renderControls();
+}
+function handleTap(loc){
+  if (phase !== "moving" || busy) return;
+  var player = turnPlayer;
+  if (loc === "off" && selected === null){
+    var bear = currentLegal().filter(function(m){ return m.to === "off"; });
+    if (bear.length){
+      var ordered = null;
+      for (var i=0;i<movesLeft.length && !ordered;i++)
+        ordered = bear.filter(function(m){ return m.die === movesLeft[i]; })[0] || null;
+      executeMoves([ordered || bear[0]]);
+      return;
+    }
+  }
+  if (selected !== null){
+    if (loc === selected){
+      var src = selected; selected = null;
+      autoMoveFrom(src);
+      return;
+    }
+    var dest = destinationsFrom(selected).filter(function(d){ return d.to === loc; })[0];
+    if (dest){ executeMoves(dest.seq); return; }
+    if (isMovable(loc)){
+      selected = loc; sfx.select(); renderAll();
+      setStatus((loc === "bar" ? "Bar checker" : loc === "hand" ? "Reserve checker" : "Point " + (loc + 1)) +
+        " lifted — tap a glowing target, or tap it again to just move.");
+      return;
+    }
+    selected = null; hintMove = null; renderAll();
+    return;
+  }
+  if (loc === "off"){
+    sfx.dull();
+    setStatus(allHome(state,player)
+      ? "No bear-off with those dice — exact die, or higher only from your farthest checker."
+      : "Bear-off unlocks when all 15 are entered and home, " + nameOf(player) + ".");
+    return;
+  }
+  if (!autoMoveFrom(loc)){
+    sfx.dull();
+    if (barOf(state,player) > 0)
+      setStatus("On the bar — bar checkers re-enter before reserve entry and before any board move.");
+    else if (loc === "hand")
+      setStatus(handOf(state,player) > 0
+        ? "Entry is blocked for those dice — the entry points are made. A blocked entry die may move a board checker."
+        : "Reserve is empty — all fifteen are in play.");
+    else if (handOf(state,player) > 0 && currentLegal().some(function(m){ return m.from === "hand"; }))
+      setStatus("Reserve first, " + nameOf(player) + " — enter from the reserve tray before moving board checkers.");
+    else
+      setStatus("That checker can't move. The glowing ones can — one tap and they go.");
+  }
+}
+
+var downInfo = null, longTimer = null, dragGhost = null;
+function clearDrag(){
+  if (dragGhost){ dragGhost.remove(); dragGhost = null; }
+  dragSrc = null;
+}
+$("boardWrap").addEventListener("pointerdown", function(e){
+  ensureAudio();
+  if (e.target === $("bearOffBtn")) return;
+  var pt = boardPoint(e);
+  if ((phase === "awaitRoll" || phase === "opening") && !busy){ rollHuman(); return; }
+  if (phase !== "moving") return;
+  /* tapping the dice swaps their order */
+  var trayRect = $("diceTray").getBoundingClientRect();
+  if (e.clientX >= trayRect.left - 8 && e.clientX <= trayRect.right + 8 &&
+      e.clientY >= trayRect.top - 8 && e.clientY <= trayRect.bottom + 8){
+    if (!busy) swapDice();
+    return;
+  }
+  var loc = locFromPoint(pt);
+  if (busy){
+    /* queue rapid taps so fast play never feels locked out */
+    if (tapQueue.length < 2 && loc !== "off") tapQueue.push(loc);
+    return;
+  }
+  downInfo = { x:e.clientX, y:e.clientY, loc:loc, dragging:false, longFired:false, pointerId:e.pointerId };
+  try{ $("boardWrap").setPointerCapture(e.pointerId); }catch(err){}
+  clearTimeout(longTimer);
+  longTimer = setTimeout(function(){
+    if (!downInfo || downInfo.dragging || phase !== "moving" || busy) return;
+    if (!isMovable(downInfo.loc)) return;
+    selected = downInfo.loc;
+    downInfo.longFired = true;
+    sfx.select();
+    if (navigator.vibrate) navigator.vibrate(10);
+    setStatus("Checker lifted — tap a glowing target" +
+      (destinationsFrom(selected).some(function(d){ return d.combined; }) ? " (the double ring plays both dice)" : "") + ".");
+    renderAll();
+  }, 380);
+});
+$("boardWrap").addEventListener("pointermove", function(e){
+  if (!downInfo || e.pointerId !== downInfo.pointerId) return;
+  var dist = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
+  if (!downInfo.dragging && dist > 11){
+    if (!isMovable(downInfo.loc) && selected === null){ downInfo = null; clearTimeout(longTimer); return; }
+    downInfo.dragging = true;
+    clearTimeout(longTimer);
+    dragSrc = isMovable(downInfo.loc) ? downInfo.loc : selected;
+    selected = null;
+    var pos = posOf(dragSrc, turnPlayer, topStackIndex(state, dragSrc, turnPlayer));
+    dragGhost = checkerEl(turnPlayer, pos, 60, null, dragSrc === "bar");
+    dragGhost.classList.add("drag-ghost");
+    $("boardWrap").appendChild(dragGhost);
+    renderMarkers();
+  }
+  if (downInfo.dragging && dragGhost){
+    var pt = boardPoint(e);
+    dragGhost.style.left = pt.x + "%";
+    dragGhost.style.top = pt.y + "%";
+  }
+});
+function endPointer(e, cancelled){
+  clearTimeout(longTimer);
+  if (!downInfo || e.pointerId !== downInfo.pointerId) return;
+  var info = downInfo;
+  downInfo = null;
+  if (info.dragging){
+    var pt = boardPoint(e);
+    var dropLoc = locFromPoint(pt);
+    var src = dragSrc;
+    clearDrag();
+    if (!cancelled && src !== null){
+      var dest = destinationsFrom(src).filter(function(d){ return d.to === dropLoc; })[0];
+      if (dest){ executeMoves(dest.seq); return; }
+    }
+    sfx.dull();
+    renderAll();
+    return;
+  }
+  if (cancelled || info.longFired) return;
+  handleTap(info.loc);
+}
+$("boardWrap").addEventListener("pointerup", function(e){ endPointer(e, false); });
+$("boardWrap").addEventListener("pointercancel", function(e){ endPointer(e, true); });
+$("bearOffBtn").addEventListener("click", function(e){
+  e.stopPropagation();
+  if (phase !== "moving" || busy) return;
+  if (selected !== null){
+    var dest = destinationsFrom(selected).filter(function(d){ return d.to === "off"; })[0];
+    if (dest){ executeMoves(dest.seq); return; }
+  }
+  handleTap("off");
+});
+document.addEventListener("keydown", function(e){
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.code === "Space" || e.code === "Enter"){
+    if ((phase === "awaitRoll" || phase === "opening") && !busy){ e.preventDefault(); rollHuman(); }
+    else if (e.code === "Enter" && phase === "moving" && !busy && hintMove){
+      e.preventDefault();
+      var hm = hintMove; hintMove = null; selected = null;
+      executeMoves([hm]);
+    }
+  } else if (e.key === "h" || e.key === "H"){
+    $("hintBtn").click();
+  } else if (e.key === "u" || e.key === "U"){
+    $("undoBtn").click();
+  } else if (e.key === "s" || e.key === "S"){
+    swapDice();
+  }
+});
+
+/* ================= controls ================= */
+$("endTurnBtn").addEventListener("click", function(){ if (phase === "turnDone" && !busy) passTurn(oppOf(turnPlayer)); });
+$("rollBtn").addEventListener("click", function(){
+  ensureAudio();
+  if (phase === "awaitRoll" || phase === "opening") rollHuman();
+  else if (phase === "moving") swapDice();
+});
+$("undoBtn").addEventListener("click", function(){
+  if (phase !== "moving" || busy || !undoStack.length) return;
+  var snap = undoStack.pop();
+  state = snap.state; movesLeft = snap.movesLeft; usedDice = snap.usedDice; lastMove = snap.lastMove;
+  selected = null; hintMove = null; tapQueue = [];
+  if (rollKind === "acey") setBanner("ACEY DEUCEY — PLAY 1 & 2, THEN CHOOSE DOUBLES", "acey");
+  else if (rollKind === "named") setBanner(turnLabel(turnPlayer) + " — " + movesLeft.length + " OF 4 TO PLAY", bannerKind(turnPlayer));
+  else if (rollKind === "doubles") setBanner(turnLabel(turnPlayer) + " — DOUBLES, " + movesLeft.length + " TO PLAY", bannerKind(turnPlayer));
+  else setBanner(turnLabel(turnPlayer) + " — " + movesLeft.join(" + ") + " TO PLAY", bannerKind(turnPlayer));
+  setStatus(settings.mode === "cpu" ? "Taken back. Heidi pretends not to notice." : "Taken back.");
+  sfx.select();
+  renderAll();
+});
+$("hintBtn").addEventListener("click", function(){
+  if (phase !== "moving" || busy) return;
+  var seq = chooseSequence(state, turnPlayer, movesLeft);
+  if (!seq || !seq.moves.length) return;
+  hintMove = seq.moves[0];
+  selected = hintMove.from;
+  var from = hintMove.from === "bar" ? "the bar" : hintMove.from === "hand" ? "the reserve" : "point " + (hintMove.from + 1);
+  var to = hintMove.to === "off" ? "off the board" : "point " + (hintMove.to + 1);
+  setStatus("Hint: " + (hintMove.from === "hand" ? "enter from" : "move from") + " <b>" + from + "</b> to <b>" + to + "</b>" +
+    (hintMove.hit ? " — and hit the blot!" : ".") + " Tap the target to play it.");
+  sfx.select();
+  renderAll();
+});
+$("resignBtn").addEventListener("click", function(){
+  if (phase === "over" || phase === "cpu" || busy) return;
+  var loser = settings.mode === "cpu" ? CREAM : turnPlayer;
+  $("resignSub").textContent = nameOf(oppOf(loser)) + " takes the game" +
+    (settings.mode === "cpu" ? " — and she will absolutely mention it over drinks." : ".");
+  $("resignModal").classList.remove("hidden");
+});
+$("resignCancel").addEventListener("click", function(){ $("resignModal").classList.add("hidden"); });
+$("resignConfirm").addEventListener("click", function(){
+  $("resignModal").classList.add("hidden");
+  gameGen++;
+  var loser = settings.mode === "cpu" ? CREAM : turnPlayer;
+  var winner = oppOf(loser);
+  if (settings.mode === "cpu") heidiLine(LINES.resign, true);
+  endGame(winner, nameOf(loser) + " resigns with grace.");
+});
+$("playAgainBtn").addEventListener("click", function(){
+  ensureAudio();
+  newGame("rematch");
+});
+
+/* settings */
+function bindSwitch(id, key, after){
+  $(id).addEventListener("click", function(){
+    settings[key] = !settings[key];
+    $(id).setAttribute("aria-checked", String(settings[key]));
+    if (after) after();
+  });
+}
+bindSwitch("setSound", "sound", function(){ if (settings.sound) sfx.select(); });
+bindSwitch("setAutoRoll", "autoRoll", function(){
+  if (settings.autoRoll && (phase === "awaitRoll" || phase === "opening") && !busy && !isCpu(turnPlayer)){
+    $("settingsModal").classList.add("hidden");
+    setTimeout(rollHuman, 350);
+  }
+});
+bindSwitch("setTalk", "talk", syncMuteBtn);
+bindSwitch("setNums", "nums", renderNumbers);
+$("setSpeed").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-speed]");
+  if (!btn) return;
+  settings.speed = btn.dataset.speed;
+  Array.prototype.forEach.call($("setSpeed").children, function(b){
+    b.classList.toggle("on", b === btn);
+  });
+});
+function syncChatMode(){
+  $("chatSub").textContent = settings.mode === "cpu"
+    ? nameOf(BURG) + " is the computer opponent · " + colorOf(BURG).toLowerCase() + " checkers"
+    : "Pass-and-play at one table · " + nameOf(CREAM) + " (" + colorOf(CREAM) + ") vs " + nameOf(BURG) + " (" + colorOf(BURG) + ")";
+  $("senderRow").classList.toggle("show", settings.mode === "2p");
+  var seg = $("senderSeg");
+  seg.children[0].textContent = nameOf(CREAM);
+  seg.children[1].textContent = nameOf(BURG);
+}
+function resetMatchAndGame(greet){
+  wins = { cream:0, burg:0 }; matchOver = false;
+  rollHistory = []; renderRollHistory();
+  newGame(greet);
+}
+$("setMode").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-mode]");
+  if (!btn || btn.dataset.mode === settings.mode) return;
+  settings.mode = btn.dataset.mode;
+  Array.prototype.forEach.call($("setMode").children, function(b){
+    b.classList.toggle("on", b === btn);
+  });
+  syncChatMode();
+  addSystem(settings.mode === "2p"
+    ? "Local two-player: pass-and-play, " + nameOf(CREAM) + " vs " + nameOf(BURG) + "."
+    : nameOf(BURG) + " the computer takes her seat.");
+  resetMatchAndGame(settings.mode === "cpu" ? "greet" : null);
+});
+$("setMatch").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-match]");
+  if (!btn) return;
+  matchLength = parseInt(btn.dataset.match, 10);
+  Array.prototype.forEach.call($("setMatch").children, function(b){
+    b.classList.toggle("on", b === btn);
+  });
+  resetMatchAndGame(null);
+});
+$("setTheme").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-theme]");
+  if (!btn) return;
+  settings.theme = btn.dataset.theme;
+  document.body.dataset.theme = settings.theme === "classic" ? "" : settings.theme;
+  Array.prototype.forEach.call($("setTheme").children, function(b){
+    b.classList.toggle("on", b === btn);
+  });
+  buildBoardSvg();
+  syncChatMode();
+  if (phase === "awaitRoll") setBanner(turnLabel(turnPlayer) + " — TAP TO ROLL", bannerKind(turnPlayer));
+  renderAll();
+});
+function bindName(id, player){
+  $(id).addEventListener("input", function(){
+    var v = $(id).value.trim();
+    if (v) names[player] = v;
+    syncChatMode();
+    renderCards();
+  });
+  $(id).addEventListener("change", function(){
+    if (!$(id).value.trim()) $(id).value = names[player];
+    renderAll();
+  });
+}
+bindName("nameCreamInput", CREAM);
+bindName("nameBurgInput", BURG);
+$("settingsBtn").addEventListener("click", function(){ $("settingsModal").classList.remove("hidden"); });
+$("settingsClose").addEventListener("click", function(){ $("settingsModal").classList.add("hidden"); });
+$("newGameBtn").addEventListener("click", function(){
+  $("settingsModal").classList.add("hidden");
+  resetMatchAndGame("rematch");
+});
+$("rulesBtn").addEventListener("click", function(){ $("rulesModal").classList.remove("hidden"); });
+$("rulesClose").addEventListener("click", function(){ $("rulesModal").classList.add("hidden"); });
+$("inviteBtn").addEventListener("click", function(){ $("inviteModal").classList.remove("hidden"); });
+$("inviteClose").addEventListener("click", function(){ $("inviteModal").classList.add("hidden"); });
+$("invite2pBtn").addEventListener("click", function(){
+  $("inviteModal").classList.add("hidden");
+  if (settings.mode !== "2p"){
+    settings.mode = "2p";
+    Array.prototype.forEach.call($("setMode").children, function(b){
+      b.classList.toggle("on", b.dataset.mode === "2p");
+    });
+    syncChatMode();
+    addSystem("Local two-player: pass-and-play, " + nameOf(CREAM) + " vs " + nameOf(BURG) + ".");
+    resetMatchAndGame(null);
+  }
+});
+[$("settingsModal"), $("resignModal"), $("rulesModal"), $("inviteModal")].forEach(function(m){
+  m.addEventListener("click", function(e){ if (e.target === m) m.classList.add("hidden"); });
+});
+
+/* chat events */
+var chatSender = CREAM;
+$("senderSeg").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-sender]");
+  if (!btn) return;
+  chatSender = btn.dataset.sender;
+  Array.prototype.forEach.call($("senderSeg").children, function(b){
+    b.classList.toggle("on", b === btn);
+  });
+});
+function sendChat(text){
+  if (!text) return;
+  if (settings.mode === "2p"){ addMsg(chatSender, text); return; }
+  addMsg(CREAM, text);
+  heidiReply(text);
+}
+$("chatForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var input = $("chatInput"), text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  sendChat(text);
+});
+$("chatExtrasToggle").addEventListener("click",function(){
+ var open=$("quickRow").classList.contains("hidden");
+ $("quickRow").classList.toggle("hidden",!open);
+ $("reactions").classList.toggle("hidden",!open);
+ $("chatExtrasToggle").setAttribute("aria-expanded",String(open));
+ $("chatExtrasToggle").textContent=open?"💬 Hide trash talk & reactions ▴":"💬 Trash talk & reactions ▾";
+});
+$("quickRow").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-say]");
+  if (!btn) return;
+  sendChat(btn.dataset.say);
+});
+$("reactions").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-react]");
+  if (!btn) return;
+  var msgs = $("msgs").querySelectorAll(".msg:not(.system) .bubble");
+  if (!msgs.length){ sendChat(btn.dataset.react); return; }
+  var last = msgs[msgs.length - 1];
+  var old = last.querySelector(".reaction");
+  if (old) old.remove();
+  var r = document.createElement("span");
+  r.className = "reaction"; r.textContent = btn.dataset.react;
+  last.appendChild(r);
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+});
+var STARTERS = [
+  "What’s your ideal first date?",
+  "Beach getaway or mountain cabin?",
+  "What’s your most competitive habit?",
+  "What’s your favorite spontaneous adventure?"
+];
+var starterIdx = 0;
+$("starterNext").addEventListener("click", function(){
+  starterIdx = (starterIdx + 1) % STARTERS.length;
+  $("starterText").textContent = STARTERS[starterIdx];
+});
+$("starterSend").addEventListener("click", function(){
+  sendChat(STARTERS[starterIdx]);
+});
+$("starterDismiss").addEventListener("click", function(){
+  $("starters").classList.add("hidden");
+});
+function syncMuteBtn(){
+  $("muteBtn").textContent = settings.talk ? "🔊" : "🔇";
+  $("muteBtn").setAttribute("aria-label", settings.talk ? "Mute table talk" : "Unmute table talk");
+  $("setTalk").setAttribute("aria-checked", String(settings.talk));
+}
+$("muteBtn").addEventListener("click", function(){
+  settings.talk = !settings.talk;
+  syncMuteBtn();
+  addSystem(settings.talk ? "Table talk unmuted." : "Table talk muted.");
+});
+$("reportBtn").addEventListener("click", function(){
+  addSystem("Phase 1 is local play — reports and moderation arrive with online rooms in Phase 2. Mute (🔊) works right now.");
+});
+$("collapseBtn").addEventListener("click", function(){
+  var chat = document.querySelector(".chat");
+  chat.classList.toggle("collapsed");
+  $("collapseBtn").textContent = chat.classList.contains("collapsed") ? "▸" : "▾";
+});
+document.addEventListener("pointerdown", ensureAudio, { once:true });
+
+/* ================= go ================= */
+buildBoardSvg();
+buildPicker();
+syncChatMode();
+syncMuteBtn();
+renderAll();
+setTimeout(function(){ heidiLine(LINES.greet, true); }, 450);
+</script>
+<script>document.getElementById("difficultySelect").addEventListener("change",function(e){settings.difficulty=e.target.value;});</script>
+</body>
+</html>
