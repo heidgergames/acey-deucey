@@ -10,11 +10,28 @@ for (const mobile of [false, true]) {
       viewport: mobile ? {width:390,height:844} : {width:1440,height:960},
       hasTouch: mobile, isMobile: mobile
     });
+    page.setDefaultTimeout(4000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.setContent(require('node:fs').readFileSync('muse-difficulty-test.html','utf8'));
     assert.deepEqual(errors, []);
+    await page.evaluate(() => { settings.sound = settings.talk = false; });
+    await page.click('#niceBtn');
+    await page.click('#niceCancel');
+    assert.equal(await page.evaluate(() => phase),'opening');
+    await page.click('#niceBtn');
+    await page.click('#niceCream');
+    assert.deepEqual(await page.evaluate(() => [turnPlayer,phase,rollKind,...movesLeft]),
+      ['cream','moving','acey',2,1]);
+    assert.ok(await page.isHidden('#niceBtn'));
+    await page.evaluate(() => { settings.mode = '2p'; newGame(); });
+    await page.click('#niceBtn');
+    await page.click('#niceBurg');
+    assert.deepEqual(await page.evaluate(() => [turnPlayer,phase,rollKind,...movesLeft]),
+      ['burg','moving','acey',1,2]);
     await page.evaluate(() => {
+      settings.mode = 'cpu';
+      newGame();
       settings.sound = settings.talk = false;
       phase = 'moving';
       setupSegment(CREAM,[3,4],'normal');
@@ -81,6 +98,34 @@ for (const mobile of [false, true]) {
         $('endTurnBtn').click();
       }
       function bonus(){ check(phase === 'awaitRoll' && bonusRoll && turnPlayer === CREAM,'lost bonus'); }
+      // Opening dice are the first moves, including a 2 against a 1.
+      const originalRand = rand, originalLoop = cpuPlayLoop;
+      newGame();
+      const opening = [5,5,2,1,1,2,3,6];
+      rand = () => opening.shift();
+      await openingRoll();
+      check(phase === 'opening' && opening.length === 6,'tie must reroll');
+      await openingRoll();
+      check(phase === 'moving' && turnPlayer === CREAM && rollKind === 'acey' &&
+        dice.join() === '2,1' && opening.length === 4,'opening Acey');
+      await executeMoves([currentLegal()[0]]);
+      $('restartBtn').click();
+      check(movesLeft.join() === '2,1' && opening.length === 4,'restart opening');
+      await finish(2);
+      check(phase === 'picking','opening choice');
+      await pickNamed(3); await finish(4); bonus();
+      newGame();
+      let cpuOpening;
+      cpuPlayLoop = (gen,info) => { cpuOpening = [turnPlayer,rollKind,...movesLeft,info.maxUsed]; };
+      await openingRoll();
+      check(cpuOpening.join() === 'burg,acey,1,2,2' && opening.length === 2,'Heidi opening');
+      cpuPlayLoop = originalLoop;
+      settings.mode = '2p';
+      newGame();
+      await openingRoll();
+      check(phase === 'moving' && turnPlayer === BURG && movesLeft.join() === '3,6','local opening');
+      rand = originalRand;
+      settings.mode = 'cpu';
       await start([3,3]); await finish(4); bonus();
       await start([2,1]); await finish(2);
       check(phase === 'picking','no choice');

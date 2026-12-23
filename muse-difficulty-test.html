@@ -493,6 +493,7 @@
   .seg{ display:flex; border:1.5px solid rgba(227,188,94,.55); border-radius:999px; overflow:hidden; flex:0 1 auto; max-width:100%; }
   .seg button{ background:transparent; color:var(--cream-dim); border:none; cursor:pointer; font-family:"Jost",sans-serif; font-size:13.5px; padding:9px 14px; min-height:36px; }
   .seg button.on{ background:linear-gradient(180deg,#fff0bc,#c79a3a); color:#3d2405; font-weight:600; }
+  #niceDialog::backdrop{ background:rgba(12,6,3,.75); }
   .modal-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:19px; flex-wrap:wrap; }
   .hidden{ display:none !important; }
 
@@ -697,7 +698,7 @@
       </div>
 
       <div class="status-row">
-        <div class="status-text" id="statusText">Classic starting positions: all 30 checkers on the board. Opening roll: one die each — higher takes the first full turn.</div>
+        <div class="status-text" id="statusText">Classic starting positions: all 30 checkers on the board. Opening roll: one die each — higher plays both opening dice.</div>
         <div class="rolled-text hidden" id="rolledText"></div>
         <div class="move-chips hidden" id="moveChips"><span class="lbl">Moves</span></div>
       </div>
@@ -712,6 +713,7 @@
         <button class="ctl-btn" id="inviteBtn" type="button">✉ Invite Player</button>
         <div class="spacer"></div>
         <button class="ctl-btn" id="settingsBtn" type="button" aria-label="Settings">⚙ Settings</button>
+        <button class="ctl-btn" id="niceBtn" type="button">♥ I’m Really Nice</button>
         <button class="roll-btn ready" id="rollBtn" type="button">🎲 OPENING ROLL</button>
       </div>
     </section>
@@ -770,14 +772,25 @@
   </main>
 </div>
 
+<dialog class="modal" id="niceDialog" aria-labelledby="niceTitle">
+  <h2 id="niceTitle">I’m Really Nice</h2>
+  <p>Who gets a head start? They’ll play 2 and 1, choose doubles, then take their bonus roll. This replaces the opening roll for this game only.</p>
+  <div class="modal-actions">
+    <button class="ctl-btn" id="niceCancel" type="button">Cancel</button>
+    <button class="gold-btn" id="niceCream" type="button"></button>
+    <button class="gold-btn" id="niceBurg" type="button"></button>
+  </div>
+</dialog>
+
 <div class="modal-back hidden" id="rulesModal">
   <div class="modal" role="dialog" aria-modal="true" aria-label="How to play acey-deucey">
     <h2>How to Play Acey-Deucey</h2>
     <p>Ben's house rules — the American / Navy variant. Same board as backgammon, wilder dice.</p>
     <ul class="rules-list">
       <li><b>Classic start.</b> All 30 checkers begin on the board in traditional backgammon positions. Reserve trays start empty; hit checkers go to the bar and must re-enter first.</li>
-      <li><b>Opening.</b> Each player rolls one die. Higher plays first; ties re-roll. The winner then takes a normal fresh two-dice turn.</li>
+      <li><b>Opening.</b> Each player rolls one die. Higher plays first; ties re-roll. The winner plays both opening dice. A 2 against a 1 starts Acey-Deucey.</li>
       <li><b>No reserve entry at the start.</b> The game begins with all checkers on the board. A checker hit during play must re-enter from the bar before other moves.</li>
+      <li><b>I’m Really Nice.</b> Before rolling, give either player an Acey-Deucey opening for this game only. All later rolls are random.</li>
       <li><b>Direction.</b> Ivory travels around the board one way, Burgundy the opposite — the arrows on the frame show each player's route home.</li>
       <li><b>Use your dice.</b> Both numbers must be played if a legal sequence allows; if only one can be played, it must be the higher. One checker may use both dice if the middle point is open. A point with 2+ opposing checkers is blocked; a single blot can be hit.</li>
       <li><b>Doubles.</b> Play up to four moves. Natural and chosen doubles earn a bonus roll unless completely blocked.</li>
@@ -1341,16 +1354,16 @@ var LINES = {
     "You came back for more? I do admire a man who knows what he likes."
   ],
   rematch: [
-    "Rematch. Empty board, fresh luck. My favourite kind of second date.",
+    "Rematch. Same board, fresh luck. My favourite kind of second date.",
     "Again? Careful, Ben — this is becoming a habit. A lovely one.",
     "Shuffle up the luck, darling. Same table, same teasing."
   ],
   openingHeidi: [
     "Higher die — the first turn is mine. Watch and learn, darling.",
-    "The opening is mine. Fresh dice, reserve first. Try not to look too impressed."
+    "The opening is mine. Both dice are mine. Try not to look too impressed."
   ],
   openingBen: [
-    "Higher die is yours. Fresh roll, Ben — all checkers begin on the board.",
+    "Higher die is yours. Play both dice, Ben.",
     "You take the opening. The board is yours — for now."
   ],
   openingTie: [
@@ -1818,6 +1831,8 @@ function renderCards(){
   $("cardHeidi").classList.toggle("inactive", !burgActive);
 }
 function renderControls(){
+  $("niceBtn").classList.toggle("hidden", phase !== "opening");
+  $("niceBtn").disabled = busy;
   var roll = $("rollBtn");
   roll.classList.remove("ready");
   if (phase === "opening"){
@@ -2017,8 +2032,26 @@ function scheduleAutoRoll(){
     else if (phase === "opening") openingRoll();
   }, Math.round(700 * speedMul()));
 }
-async function openingRoll(){
+$("niceBtn").addEventListener("click", function(){
   if (phase !== "opening" || busy) return;
+  $("niceCream").textContent = nameOf(CREAM) + " (Ivory)";
+  $("niceBurg").textContent = nameOf(BURG) + " (Burgundy)";
+  $("niceDialog").showModal();
+});
+$("niceCancel").addEventListener("click", function(){ $("niceDialog").close(); });
+$("niceDialog").addEventListener("cancel", function(){ scheduleAutoRoll(); });
+$("niceCancel").addEventListener("click", scheduleAutoRoll);
+function giveHeadStart(player){
+  if (!$("niceDialog").open || phase !== "opening" || busy) return;
+  $("niceDialog").close();
+  ensureAudio();
+  playOpening(player === CREAM ? 2 : 1, player === BURG ? 2 : 1, true);
+}
+$("niceCream").addEventListener("click", function(){ giveHeadStart(CREAM); });
+$("niceBurg").addEventListener("click", function(){ giveHeadStart(BURG); });
+
+async function openingRoll(){
+  if (phase !== "opening" || busy || $("niceDialog").open) return;
   ensureAudio();
   var gen = gameGen;
   busy = true; renderControls(); renderDice();
@@ -2035,25 +2068,26 @@ async function openingRoll(){
     scheduleAutoRoll();
     return;
   }
+  return playOpening(creamDie, burgDie, false);
+}
+async function playOpening(creamDie, burgDie, gifted){
+  var gen = gameGen;
   var winner = creamDie > burgDie ? CREAM : BURG;
-  recordRoll("Opening", [creamDie, burgDie], nameOf(winner) + " first");
+  recordRoll(gifted ? "Head start" : "Opening", [creamDie, burgDie], nameOf(winner) + " first");
   turnPlayer = winner;
   bonusRoll = false; segmentFromBonus = false; aceyStage = -1;
-  var scoreLine = nameOf(CREAM) + " threw <b>" + creamDie + "</b>, " + nameOf(BURG) + " <b>" + burgDie + "</b>. ";
+  var scoreLine = gifted ? "Gifted head start! " : nameOf(CREAM) + " threw <b>" + creamDie + "</b>, " + nameOf(BURG) + " <b>" + burgDie + "</b>. ";
+  var pair = [creamDie, burgDie];
+  phase = isCpu(winner) ? "cpu" : "moving";
+  var info = setupSegment(winner, pair, isAcey(pair) ? "acey" : "normal");
+  if (settings.mode === "cpu" && rollKind !== "acey")
+    heidiLine(winner === CREAM ? LINES.openingBen : LINES.openingHeidi, true);
+  setStatus(scoreLine + nameOf(winner) + " plays both opening dice." +
+    (rollKind === "acey" ? " Acey-Deucey!" : ""));
   if (isCpu(winner)){
-    heidiLine(LINES.openingHeidi, true);
-    setStatus(scoreLine + nameOf(BURG) + " plays first with a fresh roll — all checkers begin on the board.");
-    renderAll();
     await wait(900);
-    if (gen === gameGen) cpuTurn();
-  } else {
-    phase = "awaitRoll";
-    if (winner === CREAM && settings.mode === "cpu") heidiLine(LINES.openingBen, true);
-    setBanner(turnLabel(winner) + " — TAP TO ROLL", bannerKind(winner));
-    setStatus(scoreLine + nameOf(winner) + " plays first: tap to roll two fresh dice. All checkers start on the board.");
-    renderAll();
-    scheduleAutoRoll();
-  }
+    if (gen === gameGen) cpuPlayLoop(gen, info);
+  } else if (!info.maxUsed) reviewRoll();
 }
 function matchNeeded(){ return matchLength === 1 ? 1 : matchLength === 3 ? 2 : 3; }
 function matchLineText(){
@@ -2391,7 +2425,7 @@ function newGame(greetKind){
   $("pickerOverlay").classList.add("hidden");
   gamesPlayed++;
   setBanner("OPENING ROLL — TAP TO ROLL", "ben");
-  setStatus("Classic starting positions: all 30 checkers on the board. Opening roll: one die each, higher takes the first full turn. " + matchLineText());
+  setStatus("Classic starting positions: all 30 checkers on the board. Opening roll: one die each, higher plays both opening dice. " + matchLineText());
   renderAll();
   if (greetKind && settings.mode === "cpu")
     heidiLine(greetKind === "rematch" ? LINES.rematch : LINES.greet, true);
@@ -2580,6 +2614,7 @@ $("bearOffBtn").addEventListener("click", function(e){
   handleTap("off");
 });
 document.addEventListener("keydown", function(e){
+  if ($("niceDialog").open || e.target === $("niceBtn")) return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.code === "Space" || e.code === "Enter"){
     if ((phase === "awaitRoll" || phase === "opening") && !busy){ e.preventDefault(); rollHuman(); }
